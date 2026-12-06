@@ -198,6 +198,9 @@ body.portal-embedded .gate .mark{display:none}
 .document-group{border:1px solid var(--line);border-radius:12px;margin-top:10px;overflow:hidden}.document-group>summary{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--bg);color:var(--brand);font-weight:800;cursor:pointer;list-style:none}.document-group>summary::-webkit-details-marker{display:none}.document-group>summary::before{content:"▸";font-size:1.1rem;transition:transform .15s}.document-group[open]>summary::before{transform:rotate(90deg)}.document-group>summary:focus-visible{outline:2px solid var(--brand);outline-offset:-3px}.document-group>summary .badge{margin-left:auto}.document-group-body{padding:0 14px}.document-group .inf>span{display:block;margin-top:3px;overflow-wrap:anywhere;white-space:pre-wrap}@media(max-width:520px){.document-group .rowitem{flex-wrap:wrap}.document-group .rowitem .inf{flex-basis:100%}}
 
 .observation-panel{margin-top:20px;padding:18px 20px;border:1px solid var(--line);border-left:4px solid var(--cyan);border-radius:12px;background:#f7f9fd}.observation-panel h4{margin:0 0 10px;color:var(--brand);font-size:.95rem}.note-text{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.75;font-size:.94rem;max-width:110ch}.annotation-item{margin-bottom:8px}.annotation-item .note-text{padding:10px 0}.fld textarea[data-notes]{min-height:180px;line-height:1.65}.field-hint{display:block;margin-top:6px;color:var(--mut);font-size:.76rem;line-height:1.5}@media(max-width:520px){.observation-panel{padding:14px}.note-text{line-height:1.65}}
+.cand-badges{display:flex;flex-wrap:wrap;gap:5px;grid-column:1/-1;width:100%;margin:.4rem 0}
+.cand-row{flex-wrap:wrap}.cand-actions{flex-wrap:wrap;margin:.7rem 0}.cand-item{flex-wrap:wrap;gap:8px}.cand-item .inf{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:540px){.cand-actions .btn{white-space:normal}.cand-item .btn{margin-left:0}.cand-row .cand-badges .badge{white-space:normal}}
 </style>
 </head>
 <body>
@@ -287,7 +290,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.21.1";
+const APP_VER = "1.22.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -654,7 +657,7 @@ function avatarHtml(f, cls){
 }
 
 /* ---------------- navegação / render ---------------- */
-const S = { view:"dash", fichaId:null, tab:"pessoal", filtro:"Ativo", busca:"", projOpen:null, fCargo:"", fProj:"", fProjCli:"", fCliEmp:"", cargoOpen:null, viewMode: localStorage.getItem("rh_view")||"cards" };
+const S = { view:"dash", fichaId:null, tab:"pessoal", filtro:"Ativo", busca:"", projOpen:null, fCargo:"", fProj:"", fProjCli:"", fCliEmp:"", cargoOpen:null, viewMode: localStorage.getItem("rh_view")||"cards", ordCadastros:localStorage.getItem("rh_ord_cadastros")||"nome", candFiltro:"todos" };
 const NAV = [
   {v:"dash",  l:"Início",       ic:"home"},
   {v:"func",  l:"Funcionários", ic:"team"},
@@ -826,26 +829,111 @@ function vDash(){
   </div>`;
 }
 
+
+const CAND_DECISOES=["Em análise","Aprovado","Não aprovado","Desistiu","Contratado"];
+const CAND_CANAIS=["Telefone","WhatsApp","E-mail","Presencial","Outro"];
+const CAND_RESULTADOS=["Não atendeu","Sem resposta","Tem interesse","Entrevista marcada","Indisponível","Sem interesse","Outro"];
+const CAND_SITUACOES=["Liberado","Indisponível","Não contatar"];
+const candView=()=>PORTAL_DATA_META?.permissions?.recruitView===true&&!PORTAL_DATA_META?.employeeOnly;
+const candEdit=()=>candView()&&PORTAL_DATA_META?.permissions?.recruitEdit===true;
+const candEligible=f=>!!f&&(f.status==="Candidato"||f.status==="Não Contratado"||Array.isArray(f.recrutamento?.candidaturas));
+const candToday=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const candCv=f=>f.curriculo&&f.recrutamento?.curriculo?.arquivo===f.curriculo?f.recrutamento.curriculo:{};
+const candWhen=v=>v?new Date(v).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"";
+const candStatus=f=>f.recrutamento?.candidaturas?.[0]?.status||(f.status==="Não Contratado"?"Não contratado (registro anterior)":"Sem decisão");
+function candPolicy(f,today=candToday()){
+  const d=f.recrutamento?.disponibilidade;
+  if(!d||d.situacao==="Liberado")return "";
+  if(d.situacao==="Não contatar")return "Não contatar";
+  if(d.ate&&d.ate<today)return "Confirmar disponibilidade";
+  return d.ate?"Indisponível até "+fmtDate(d.ate):"Indisponível";
+}
+function candPending(f,today=candToday()){
+  return (f.status==="Candidato"||f.recrutamento?.candidaturas?.[0]?.status==="Em análise")&&!candPolicy(f,today)&&!["Não aprovado","Desistiu","Contratado"].includes(candStatus(f));
+}
+function candidateSort(rows,mode){
+  const name=(a,b)=>String(a.nome||"").localeCompare(String(b.nome||""),"pt-BR",{sensitivity:"base"});
+  const seq=f=>Number(/^FUN(\d+)$/i.exec(String(f.id||""))?.[1]||0);
+  return [...rows].sort((a,b)=>{
+    if(mode!=="recente"&&mode!=="antigo")return name(a,b);
+    const ad=Date.parse(a.cadastradoEm)||0,bd=Date.parse(b.cadastradoEm)||0;
+    const byRecent=bd-ad || seq(b)-seq(a);
+    return (mode==="antigo"?-byRecent:byRecent)||name(a,b);
+  });
+}
+function candDuplicate(v,rows=DB.funcionarios){
+  const email=x=>String(x||"").trim().toLowerCase();
+  const phone=x=>{const d=String(x||"").replace(/\D/g,"");return /^55\d{10,11}$/.test(d)?d.slice(2):d;};
+  const p=phone(v.telefone),e=email(v.email);
+  return rows.filter(f=>(e&&e===email(f.pessoal?.emailPessoal))||(p.length>=10&&p===phone(f.pessoal?.telefonePessoal)));
+}
+function candBadges(f){
+  if(!candView()||!candEligible(f))return "";
+  const cv=candCv(f), last=f.recrutamento?.historicoContato?.[0],policy=candPolicy(f);
+  const label=!f.curriculo?"Sem currículo":cv.revisadoEm?"Currículo revisado":cv.abertoEm?"Currículo aberto":"Currículo não aberto";
+  const cvClass=cv.revisadoEm?"b-ok":cv.abertoEm?"b-info":"b-gray";
+  return `<div class="cand-badges"><span class="badge ${cvClass}">${esc(label)}</span><span class="badge b-gray">${esc(last?.resultado||"Sem contato")}</span><span class="badge b-info">${esc(candStatus(f))}</span>${policy?`<span class="badge b-warn">${esc(policy)}</span>`:""}</div>`;
+}
+function candMatchFilter(f,key){
+  const cv=candCv(f),contact=f.recrutamento?.historicoContato?.length>0;
+  if(key==="fila")return candPending(f);
+  if(key==="novos")return !!f.curriculo&&!cv.abertoEm;
+  if(key==="revisados")return !!cv.revisadoEm;
+  if(key==="semcontato")return !contact;
+  if(key==="contatados")return contact;
+  if(key==="encerrados")return ["Não aprovado","Desistiu","Contratado","Não contratado (registro anterior)"].includes(candStatus(f));
+  if(key==="bloqueados")return !!candPolicy(f);
+  return true;
+}
+function vCandidate(f){
+  const rec=f.recrutamento||{},apps=rec.candidaturas||[], contacts=rec.historicoContato||[], cv=candCv(f), disp=rec.disponibilidade, policy=candPolicy(f), edit=candEdit();
+  const action=(call,label)=>`<button class="btn sec sm" onclick="${call}">${label}</button>`;
+  const target=JSON.stringify(String(f.id));
+  const fid=esc(target);
+  const one=(name,id=null)=>`A.${name}(${fid}${id==null?"":","+esc(JSON.stringify(String(id)))})`;
+  return `<section class="card"><div class="secttl"><h3>Triagem do candidato</h3></div>${candBadges(f)}
+    ${disp?`<p class="sub">${esc(policy||"Contato liberado")}${disp.nota?": "+esc(disp.nota):""} · ${esc(disp.por||"")} · ${esc(candWhen(disp.em))}</p>`:""}
+    <div class="acts cand-actions">${f.curriculo?action(one("candAbrir"),"Abrir currículo"):""}
+    ${edit?action(one("upCurriculo"),f.curriculo?"Substituir currículo":"Adicionar currículo"):""}
+    ${edit&&f.curriculo?action(one("candRevisar"),cv.revisadoEm?"Desmarcar revisão":"Marcar como revisado"):""}
+    ${edit?action(one("candDisponibilidade"),"Disponibilidade / não contatar"):""}</div>
+    ${cv.abertoEm?`<p class="sub">Abertura registrada: ${esc(candWhen(cv.abertoEm))} · ${esc(cv.abertoPor||"")}</p>`:""}
+    ${cv.revisadoEm?`<p class="sub">Revisado: ${esc(candWhen(cv.revisadoEm))} · ${esc(cv.revisadoPor||"")}</p>`:""}
+    ${rec.historicoDisponibilidade?.length?`<details><summary>Histórico de disponibilidade</summary>${rec.historicoDisponibilidade.map(d=>`<p class="sub">${esc(candWhen(d.em))} · ${esc(d.situacao)}${d.ate?" até "+esc(fmtDate(d.ate)):""} · ${esc(d.por||"")}${d.nota?": "+esc(d.nota):""}</p>`).join("")}</details>`:""}
+    </section>
+    <section class="card" style="margin-top:12px"><div class="secttl"><h3>Candidaturas</h3>${edit?action(one("candNova"),"Nova candidatura"):""}</div>
+    ${apps.map(a=>`<div class="rowitem cand-item"><div class="inf"><b>${esc(a.vaga)} · ${esc(a.status)}</b><span>${esc(candWhen(a.criadoEm))}${a.criadoPor?" · "+esc(a.criadoPor):""}</span>${a.nota?`<span>${esc(a.nota)}</span>`:""}
+    ${(a.decisoes||[]).map(d=>`<span>${esc(candWhen(d.em))} · ${esc(d.status)} · ${esc(d.por)}${d.nota?": "+esc(d.nota):""}</span>`).join("")}</div>${edit?action(one("candDecisao",a.id),"Registrar decisão"):""}</div>`).join("")||`<p class="sub">Nenhuma vaga registrada nesta ficha.</p>`}</section>
+    <section class="card" style="margin-top:12px"><div class="secttl"><h3>Histórico de contatos</h3>${edit?action(one("candContato"),"Registrar contato"):""}</div>
+    ${contacts.map(c=>`<div class="rowitem cand-item"><div class="inf"><b>${esc(fmtDate(c.data))} · ${esc(c.canal)} · ${esc(c.resultado)}</b><span>${esc(c.por)}${c.vaga?" · "+esc(c.vaga):""}</span>${c.nota?`<span>${esc(c.nota)}</span>`:""}</div></div>`).join("")||`<p class="sub">Nenhuma tentativa de contato registrada.</p>`}</section>`;
+}
+
+
 function vFunc(){
   const chips = ["Ativo","Todos","Candidato","Demitido","Pediu Demissão"];
   const q = S.busca.toLowerCase();
-  let list = DB.funcionarios.filter(f=> S.filtro==="Todos" || f.status===S.filtro);
+  const isCand=S.filtro==="Candidato"&&candView();
+  let list = DB.funcionarios.filter(f=> S.filtro==="Todos" || (isCand?candEligible(f):f.status===S.filtro));
+  if(isCand)list=list.filter(f=>candMatchFilter(f,S.candFiltro));
   if(S.fCargo) list = list.filter(f=>f.cargo===S.fCargo);
   if(S.fProj) list = list.filter(f=>f.projetos.some(a=>a.projetoId===S.fProj && !a.fim));
   if(q) list = list.filter(f => (f.nome+" "+(f.cargo||"")+" "+(f.empresa||"")+" "+f.id).toLowerCase().includes(q));
+  list=candidateSort(list,S.ordCadastros);
   const cargosEx = [...new Set(DB.funcionarios.map(f=>f.cargo).filter(Boolean))].sort();
-  const cardHtml = f=>`<div class="pcard" onclick="A.abrirFicha('${f.id}')">${avatarHtml(f,"md")}
+  const cardHtml = f=>`<div class="pcard ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
       <div class="inf"><b>${esc(f.nome)}</b><span>${esc(f.cargo||"—")}${f.nivel?` · Nível ${esc(f.nivel)}`:""}</span><span>${esc(f.empresa||"")}</span></div>
-      ${sBadge(f.status)}</div>`;
-  const rowHtml = f=>`<div class="lrow" onclick="A.abrirFicha('${f.id}')">${avatarHtml(f,"md")}
+      ${sBadge(f.status)}${isCand?candBadges(f):""}</div>`;
+  const rowHtml = f=>`<div class="lrow ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
       <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem">${esc(f.nome)}</b>
-      <span style="color:var(--mut);font-size:.78rem;white-space:nowrap">${esc(f.cargo||"—")}</span>${sBadge(f.status)}</div>`;
+      <span style="color:var(--mut);font-size:.78rem;white-space:nowrap">${esc(f.cargo||"—")}</span>${sBadge(f.status)}${isCand?candBadges(f):""}</div>`;
   return `
-  <div class="h1">Funcionários</div>
+  <div class="h1">${isCand?"Candidatos":"Funcionários"}</div>
   <div class="sub">${list.length} pessoa${list.length!==1?"s":""}</div>
   <div class="search">${ICONS.search}<input placeholder="Buscar por nome, cargo, empresa…" value="${esc(S.busca)}" oninput="A.buscar(this.value)"></div>
   <div class="chips">${chips.map(c=>`<button class="chip ${S.filtro===c?"on":""}" onclick="A.filtrar('${c}')">${c==="Todos"||c==="Pediu Demissão"?c:c+"s"}</button>`).join("")}</div>
   <div class="selrow">
+    <select aria-label="Ordem dos cadastros" onchange="A.ordenarCadastros(this.value)">${[["nome","Ordem: A–Z"],["recente","Mais recentes primeiro"],["antigo","Mais antigos primeiro"]].map(([v,l])=>`<option value="${v}" ${S.ordCadastros===v?"selected":""}>${l}</option>`).join("")}</select>
+    ${isCand?`<select aria-label="Filtro de triagem" onchange="A.candFiltro(this.value)">${[["todos","Triagem: todos"],["fila","Fila de contato"],["novos","Currículo não aberto"],["revisados","Currículo revisado"],["semcontato","Sem contato"],["contatados","Com contato"],["encerrados","Encerrados"],["bloqueados","Indisponíveis / não contatar"]].map(([v,l])=>`<option value="${v}" ${S.candFiltro===v?"selected":""}>${l}</option>`).join("")}</select>`:""}
     <select onchange="A.fCargo(this.value)"><option value="">Cargo: todos</option>${cargosEx.map(c=>`<option ${S.fCargo===c?"selected":""} value="${esc(c)}">${esc(c)}</option>`).join("")}</select>
     <select onchange="A.fProj(this.value)"><option value="">Projeto: todos</option>${DB.projetos.map(p=>`<option ${S.fProj===p.id?"selected":""} value="${p.id}">${esc(p.nome)}</option>`).join("")}</select>
     <div class="viewtog"><button class="${S.viewMode!=="lista"?"on":""}" onclick="A.viewMode('cards')">⊞ Cartões</button><button class="${S.viewMode==="lista"?"on":""}" onclick="A.viewMode('lista')">☰ Lista</button></div>
@@ -982,7 +1070,9 @@ function vFicha(){
   if(!f) return `<div class="empty card">Funcionário não encontrado</div>`;
   const sal = salarioDe(f);
   const tabs = [["pessoal","Pessoal"],["banco","Bancário"],["docs",`Documentos${f.documentos.length?` (${f.documentos.length})`:""}`],["proj","Projetos"],["notas","Anotações"]];
-  let body = "";
+  if(candView()&&candEligible(f))tabs.unshift(["candidato","Candidatura"]);
+  if(S.tab==="candidato"&&!(candView()&&candEligible(f)))S.tab="pessoal";
+  let body = S.tab==="candidato"?vCandidate(f):"";
   if(S.tab==="pessoal"){
     const p = f.pessoal;
     const its = [["Telefone pessoal",telLink(p.telefonePessoal)],["Telefone profissional",telLink(p.telefoneProfissional)],["E-mail pessoal",mailLink(p.emailPessoal)],["E-mail profissional",mailLink(p.emailProfissional)],["Endereço",mapLink(p.endereco)],["Nascimento",p.nascimento?`${fmtDate(p.nascimento)} (${idade(p.nascimento)} anos)`:"—"],["CPF",nv(p.cpf)],["RG",nv(p.rg)],["Estado civil",nv(p.estadoCivil)],["Tipo sanguíneo",nv(p.tipoSanguineo)]];
@@ -1019,7 +1109,7 @@ function vFicha(){
         <button class="iconbtn" onclick="A.editDoc('${f.id}',${i})">${ICONS.edit}</button>
         <button class="iconbtn" onclick="A.delDoc('${f.id}',${i})">${ICONS.del}</button></div>`):`<div class="empty">Nenhum documento — adicione RG, CTPS, ASO, contratos…</div>`}</div>
       <div class="card" style="margin-top:12px"><div class="secttl"><h3>Currículo</h3>
-        <div style="display:flex;gap:8px">${f.curriculo?`<button class="btn sec sm" onclick="A.abrirArq('${f.id}','${esc(f.curriculo)}')">${ICONS.open} Abrir</button>`:""}
+        <div style="display:flex;gap:8px">${f.curriculo?`<button class="btn sec sm" onclick="${candView()&&candEligible(f)?`A.candAbrir('${f.id}')`:`A.abrirArq('${f.id}','${esc(f.curriculo)}')`}">${ICONS.open} Abrir</button>`:""}
         <button class="btn ghost sm" onclick="A.upCurriculo('${f.id}')">${ICONS.doc} ${f.curriculo?"Substituir":"Adicionar"}</button></div></div>
         ${f.curriculo?"":`<div class="empty">Nenhum currículo anexado</div>`}</div>`;
   }
@@ -1276,8 +1366,82 @@ A.aniverAgenda = fid=>{
   }catch(e){ toast("❌ "+e.message); }
 };
 A.abrirFicha = (id, tab)=>{ S.fichaId=id; S.tab=tab||"pessoal"; S.view="ficha"; render(); window.scrollTo(0,0); };
+
+A.ordenarCadastros=v=>{S.ordCadastros=v;localStorage.setItem("rh_ord_cadastros",v);render();};
+A.candFiltro=v=>{S.candFiltro=v;render();};
+A.candFicha=id=>A.abrirFicha(id,"candidato");
+async function saveCandidate(f,action,values={},quiet=false){
+  if(!candEdit()||!candEligible(f))return false;
+  try{
+    const data=await rhApi("/recruiting",{method:"POST",body:JSON.stringify({...values,revision:PORTAL_DATA_META.revision,id:f.id,action})});
+    f.recrutamento=data.recrutamento;PORTAL_DATA_META={...PORTAL_DATA_META,revision:data.revision};
+    if(!quiet)toast("✅ Histórico atualizado");
+    return true;
+  }catch(e){toast("❌ "+e.message);return false;}
+}
+A.candAbrir=async id=>{
+  const f=getF(id);if(!candView()||!candEligible(f)||!f.curriculo)return;
+  const arquivo=f.curriculo,popup=window.open("about:blank","_blank");
+  if(!popup){toast("Permita a abertura de uma nova aba para ver o currículo.");return;}
+  popup.opener=null;
+  try{
+    busy(true);
+    const u=arquivo.startsWith("supabase:")?(await rhApi("/staff-files?path="+encodeURIComponent(arquivo.slice(9)))).url:await fileUrl(`Funcionarios/${f.pasta}/${arquivo}`);
+    if(!u||popup.closed)throw new Error("O currículo não pôde ser aberto.");
+    popup.location=u;
+    if(candEdit())await saveCandidate(f,"abrir-cv",{arquivo},true);
+    render();
+  }catch(e){popup.close();toast("❌ "+e.message);}finally{busy(false);}
+};
+A.candRevisar=async id=>{
+  const f=getF(id);if(!f?.curriculo||!candEdit())return;
+  await saveCandidate(f,"revisar-cv",{arquivo:f.curriculo,revisado:!candCv(f).revisadoEm});render();
+};
+const candNote={k:"nota",label:"Observação (opcional)",type:"textarea"};
+A.candNova=(id,initialVaga="")=>{
+  const f=getF(id);if(!candEligible(f)||!candEdit())return;
+  openForm("Nova candidatura na mesma ficha",[{k:"vaga",label:"Vaga",req:true,full:1},candNote],{vaga:initialVaga},v=>saveCandidate(f,"candidatura",v));
+};
+A.candDecisao=(id,appid)=>{
+  const f=getF(id),app=f?.recrutamento?.candidaturas?.find(a=>a.id===appid);
+  if(!app||!candEdit())return;
+  openForm("Decisão para "+app.vaga,[{k:"status",label:"Decisão para esta vaga",type:"select",opts:CAND_DECISOES,req:true,full:1},candNote],{status:app.status},v=>saveCandidate(f,"decisao",{...v,candidaturaId:appid}));
+};
+A.candDisponibilidade=id=>{
+  const f=getF(id);if(!candEligible(f)||!candEdit())return;
+  openForm("Disponibilidade para contato",[{k:"situacao",label:"Situação",type:"select",opts:CAND_SITUACOES,req:true,full:1},{k:"ate",label:"Indisponível até (opcional)",type:"date"},candNote],f.recrutamento?.disponibilidade||{situacao:"Liberado"},v=>saveCandidate(f,"disponibilidade",{...v,ate:v.situacao==="Indisponível"?v.ate:null}));
+};
+A.candContato=id=>{
+  const f=getF(id);if(!candEligible(f)||!candEdit())return;
+  const policy=candPolicy(f);
+  const apps=(f.recrutamento?.candidaturas||[]).map(a=>[a.id,a.vaga]);
+  openForm(policy?`Registrar contato já ocorrido · ${policy}`:"Registrar tentativa de contato",[
+    {k:"data",label:"Data do contato",type:"date",req:true},
+    {k:"canal",label:"Canal",type:"select",opts:CAND_CANAIS,req:true},
+    {k:"resultado",label:"Resultado",type:"select",opts:[["","Selecione"],...CAND_RESULTADOS],req:true,full:1},
+    {k:"candidaturaId",label:"Vaga (opcional)",type:"select",opts:[["","Sem vaga específica"],...apps],full:1},
+    {k:"ate",label:"Se indisponível, até quando? (opcional)",type:"date",full:1},candNote
+  ],{data:candToday(),canal:"Telefone"},v=>saveCandidate(f,"contato",{...v,ate:v.resultado==="Indisponível"?v.ate:null}));
+};
+function candShowDuplicate(matches,v){
+  const current=document.querySelector(".overlay:last-child");
+  const modal=document.createElement("div");modal.className="overlay";
+  modal.innerHTML=`<div class="modal"><h3>Já existe um cadastro</h3><p class="sub">O e-mail ou telefone bateu. Abra a ficha existente para conferir o histórico. Se houver um novo currículo, anexe na mesma ficha. Nada foi cadastrado nem anexado.</p>
+    ${matches.map((f,i)=>`<div class="rowitem"><div class="inf"><b>${esc(f.nome)}</b><span>${esc([f.status,candPolicy(f),f.cargo].filter(Boolean).join(" · "))}</span></div><button class="btn sec sm" data-ficha="${i}">Abrir ficha</button>${candEligible(f)&&candEdit()?`<button class="btn ghost sm" data-nova="${i}">Nova candidatura</button>`:""}</div>`).join("")}
+    <div class="acts"><button class="btn ghost" data-cancelar>Voltar ao cadastro</button></div></div>`;
+  document.body.append(modal);
+  modal.querySelector("[data-cancelar]").onclick=()=>modal.remove();
+  modal.querySelectorAll("[data-ficha], [data-nova]").forEach(b=>b.onclick=()=>{
+    const f=matches[Number(b.dataset.ficha??b.dataset.nova)];if(!f)return;
+    modal.remove();current?.remove();
+    A.abrirFicha(f.id,candEligible(f)&&candView()?"candidato":"pessoal");
+    if(b.dataset.nova!==undefined)A.candNova(f.id,v.cargo||"");
+  });
+}
+
+
 A.buscar = v=>{ S.busca=v; const l=document.activeElement; render(); const inp=document.querySelector(".search input"); if(inp){inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length);} };
-A.filtrar = c=>{ S.filtro=c; S.busca=""; render(); };
+A.filtrar = c=>{ S.filtro=c; S.busca=""; S.candFiltro="todos"; render(); };
 A.toggleProj = id=>{ S.projOpen = S.projOpen===id?null:id; render(); };
 A.toggleCargo = key=>{ const n = decodeURIComponent(key); S.cargoOpen = S.cargoOpen===n?null:n; render(); };
 A.viewMode = v=>{ S.viewMode=v; localStorage.setItem("rh_view",v); render(); };
@@ -1456,10 +1620,14 @@ const fCadastro = ()=>[
   {k:"perfilRh", label:"Acesso do funcionário", type:"select", opts:[["OPERACIONAL","Sem acesso individual"],["FUNCIONARIO","Funcionário — vê somente os próprios dados"]], full:1},
   {k:"loginEmail", label:"E-mail exato para entrar no RH", type:"email", full:1, ph:"nome@livionsolutions.com.br"},
 ];
-A.novoFunc = ()=> openForm("Novo funcionário ou candidato", fCadastro(), {status:"Ativo",perfilRh:"OPERACIONAL"}, async v=>{
+A.novoFunc = ()=> openForm("Novo funcionário ou candidato", fCadastro(), {status:S.filtro==="Candidato"?"Candidato":"Ativo",perfilRh:"OPERACIONAL"}, async v=>{
+  if(v.status==="Candidato"&&candView()){
+    const matches=candDuplicate(v);
+    if(matches.length){candShowDuplicate(matches,v);return false;}
+  }
   if(v.perfilRh==="FUNCIONARIO"&&!/^\S+@\S+\.\S+$/.test(String(v.loginEmail||""))){toast("Informe o e-mail exato que o funcionário usa no Portal.");return false;}
   const id = nextFunId();
-  const f = { id, nome:v.nome, pasta:`${id} - ${safeName(v.nome)}`, foto:null, curriculo:null,
+  const f = { id, nome:v.nome, cadastradoEm:new Date().toISOString(), pasta:`${id} - ${safeName(v.nome)}`, foto:null, curriculo:null,
     status:v.status, empresa:v.empresa, cargo:v.cargo, nivel:v.nivel, linkedin:v.linkedin,
     perfilRh:v.perfilRh||"OPERACIONAL",loginEmail:v.perfilRh==="FUNCIONARIO"?String(v.loginEmail||"").trim().toLowerCase():null,
     dataAdmissao:v.dataAdmissao, dataDemissao:v.dataDemissao, avaliacao:null, obsAvaliacao:null, motivosObs:null, observacoes:null,
@@ -1470,7 +1638,7 @@ A.novoFunc = ()=> openForm("Novo funcionário ou candidato", fCadastro(), {statu
       busy(true);const uploaded=await uploadStaffCurriculum(v._curriculo,id);f.curriculo="supabase:"+uploaded.arquivo;
     }
     DB.funcionarios.push(f);DB.funcionarios.sort((a,b)=>a.nome.localeCompare(b.nome));
-    if(await saveDB()){toast("✅ "+v.nome+" cadastrado");A.abrirFicha(id);return true;}
+    if(await saveDB()){toast("✅ "+v.nome+" cadastrado");A.abrirFicha(id,v.status==="Candidato"&&candView()?"candidato":"pessoal");return true;}
     DB.funcionarios=DB.funcionarios.filter(x=>x.id!==id);return false;
   }catch(e){toast("❌ Não foi possível cadastrar: "+(e.message||"erro"));return false;}finally{busy(false);}
 });
@@ -1576,9 +1744,11 @@ A.upCurriculo = id=>{
     busy(true);
     try{
       const uploaded=await uploadStaffCurriculum(file,f.id);
+      const anterior=f.curriculo;
       f.curriculo="supabase:"+uploaded.arquivo;
       urlCache.clear();
       if(await saveDB()) toast("✅ Currículo enviado");
+      else f.curriculo=anterior;
     }catch(e){ toast("❌ "+e.message); }
     busy(false); render();
   };

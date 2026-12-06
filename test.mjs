@@ -75,7 +75,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.21.1"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.22.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -168,4 +168,128 @@ test('biblioteca cadastra modelo, preserva anexo na edição, assina download e 
 test('conflito não perde biblioteca nem deixa upload novo órfão; cliente antigo preserva modelos',async()=>{
  const f=fixture({admin:true,conflicts:1});assert.equal((await f.call('/library/documents',{method:'POST',body:libraryForm()})).status,409);assert.equal(f.state.writes,0);assert.equal(f.state.removes[0],f.state.uploads[0].path);
  const payload=structuredClone(basePayload);payload.bibliotecaRh={categorias:[{id:'c',nome:'RH'}],documentos:[]};const old=fixture({admin:true,payload}),incoming=structuredClone(basePayload);incoming.bibliotecaRh={documentos:['forged']};assert.equal((await old.call('/data',{method:'PUT',body:{revision:7,data:incoming}})).status,200);assert.deepEqual(old.state.row.payload.bibliotecaRh,payload.bibliotecaRh);
+});
+
+const candidatePayload=()=>{
+  const p=structuredClone(basePayload);
+  p.funcionarios.push({id:'FUN0123',nome:'Pessoa Fictícia',status:'Candidato',pessoal:{emailPessoal:'pessoa@example.invalid',telefonePessoal:'(35) 99999-0102'},curriculo:'supabase:curriculos/FUN0123/cv.pdf',documentos:[],projetos:[]});
+  return p;
+};
+const recruitment=(f,action,values={},revision=f.state.row.revision)=>f.call('/recruiting',{method:'POST',body:{id:'FUN0123',revision,action,...values}});
+test('recrutamento guarda histórico da mesma pessoa e separa decisão por vaga de não contatar',async()=>{
+  const f=fixture({email:'rh@example.invalid',admin:true,payload:candidatePayload()});
+  let a=await (await recruitment(f,'candidatura',{vaga:'Técnico'})).json();
+  assert.equal(a.recrutamento.candidaturas[0].vaga,'Técnico');
+  const id=a.recrutamento.candidaturas[0].id;
+  a=await (await recruitment(f,'contato',{data:'2026-12-06',canal:'Telefone',resultado:'Indisponível',ate:'2027-03-01',candidaturaId:id,nota:'Retorno combinado',por:'forjado@example.invalid'})).json();
+  assert.equal(a.recrutamento.historicoContato[0].por,'rh@example.invalid');
+  assert.equal(a.recrutamento.historicoContato[0].vaga,'Técnico');
+  assert.equal(a.recrutamento.disponibilidade.ate,'2027-03-01');
+  a=await (await recruitment(f,'decisao',{candidaturaId:id,status:'Não aprovado',nota:'Requisito da vaga'})).json();
+  assert.equal(a.recrutamento.candidaturas[0].decisoes[0].nota,'Requisito da vaga');
+  a=await (await recruitment(f,'disponibilidade',{situacao:'Não contatar',nota:'Pedido da pessoa'})).json();
+  assert.equal(a.recrutamento.historicoDisponibilidade[1].situacao,'Indisponível');
+  a=await (await recruitment(f,'candidatura',{vaga:'Assistente'})).json();
+  assert.equal(a.recrutamento.candidaturas[1].status,'Não aprovado');
+  assert.equal(a.recrutamento.candidaturas[0].status,'Em análise');
+  assert.equal(a.recrutamento.disponibilidade.situacao,'Não contatar');
+  assert.equal(f.state.row.payload.funcionarios.length,3);
+});
+test('abertura do currículo não equivale a revisão e uma versão antiga não altera indicador',async()=>{
+  const f=fixture({email:'rh@example.invalid',admin:true,payload:candidatePayload()});
+  const arquivo=f.state.row.payload.funcionarios.at(-1).curriculo;
+  let a=await (await recruitment(f,'abrir-cv',{arquivo})).json();
+  assert.ok(a.recrutamento.curriculo.abertoEm);
+  assert.equal(a.recrutamento.curriculo.revisadoEm,undefined);
+  a=await (await recruitment(f,'revisar-cv',{arquivo,revisado:true})).json();
+  assert.equal(a.recrutamento.curriculo.revisadoPor,'rh@example.invalid');
+  f.state.row.payload.funcionarios.at(-1).curriculo='supabase:curriculos/FUN0123/novo.pdf';
+  assert.equal((await recruitment(f,'revisar-cv',{arquivo,revisado:true})).status,409);
+  a=await (await recruitment(f,'abrir-cv',{arquivo:f.state.row.payload.funcionarios.at(-1).curriculo})).json();
+  assert.equal(a.recrutamento.curriculo.revisadoEm,undefined);
+});
+test('permissões, validação e conflito protegem o histórico de recrutamento',async()=>{
+  const p=candidatePayload();
+  p.funcionarios.at(-1).recrutamento={candidaturas:[],historicoContato:[{nota:'privada'}]};
+  const general=fixture({email:'geral@example.invalid',payload:p,actions:['rh.visualizar_dados_basicos','rh.editar_funcionarios']});
+  assert.equal((await recruitment(general,'candidatura',{vaga:'X'})).status,403);
+  const visible=await (await general.call()).json();
+  assert.equal(visible.data.funcionarios.at(-1).recrutamento,undefined);
+  const employee=fixture({email:'ana@example.invalid',payload:p,actions:['*']});
+  assert.equal((await recruitment(employee,'candidatura',{vaga:'X'})).status,403);
+  const external=fixture({email:'ext@example.invalid',userType:'CLIENTE',payload:p,actions:['*']});
+  assert.equal((await recruitment(external,'candidatura',{vaga:'X'})).status,403);
+  const admin=fixture({email:'rh@example.invalid',admin:true,payload:p,conflicts:1});
+  assert.equal((await recruitment(admin,'contato',{data:'2026-02-31',canal:'Telefone',resultado:'Não atendeu'})).status,400);
+  assert.equal((await recruitment(admin,'candidatura',{vaga:'X'},6)).status,409);
+  assert.equal((await recruitment(admin,'candidatura',{vaga:'X'})).status,409);
+  assert.equal(admin.state.writes,0);
+  assert.equal(admin.state.row.payload.funcionarios.at(-1).recrutamento.historicoContato[0].nota,'privada');
+});
+test('cadastro rejeita duplicata exata e registra data no servidor; PUT preserva o recrutamento existente',async()=>{
+  const p=candidatePayload();
+  p.funcionarios.at(-1).recrutamento={candidaturas:[],historicoContato:[{nota:'original'}]};
+  const f=fixture({email:'rh@example.invalid',admin:true,payload:p});
+  const save=data=>f.call('/data',{method:'PUT',body:{revision:f.state.row.revision,data}});
+  for(const pessoal of [{emailPessoal:' PESSOA@EXAMPLE.INVALID '},{telefonePessoal:'+55 35 99999-0102'}]){
+    const d=structuredClone(p);d.funcionarios.push({id:'FUN0124',nome:'Duplicata',status:'Candidato',pessoal});
+    assert.equal((await save(d)).status,409);
+  }
+  const d=structuredClone(p);d.funcionarios.at(-1).recrutamento={candidaturas:[],historicoContato:[]};
+  d.funcionarios.push({id:'FUN0124',nome:'Pessoa Nova',status:'Candidato',cadastradoEm:'1990-01-01',recrutamento:{indevido:true},pessoal:{emailPessoal:'novo@example.invalid'}});
+  assert.equal((await save(d)).status,200);
+  assert.equal(f.state.row.payload.funcionarios.at(-2).recrutamento.historicoContato[0].nota,'original');
+  assert.equal(f.state.row.payload.funcionarios.at(-1).recrutamento,undefined);
+  assert.notEqual(f.state.row.payload.funcionarios.at(-1).cadastradoEm,'1990-01-01');
+});
+
+function candidateUI({edit=true,view=true}={}){
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  const f={id:'FUN0002',nome:'Zélia Exemplo',status:'Candidato',cargo:'Técnica',curriculo:'supabase:curriculos/FUN0002/cv.pdf',pessoal:{emailPessoal:'z@example.invalid',telefonePessoal:'(35) 99999-0101'},projetos:[]};
+  const recent={id:'FUN0003',nome:'Ana Exemplo',status:'Candidato',cadastradoEm:'2026-12-06T10:00:00Z',projetos:[]};
+  const blocked={id:'FUN0001',nome:'Bruno Exemplo',status:'Não Contratado',projetos:[],recrutamento:{candidaturas:[{id:'v1',vaga:'<Vaga anterior>',status:'Não aprovado'}],historicoContato:[{data:'2026-11-04',canal:'Telefone',resultado:'Sem resposta',nota:'<texto>'}],disponibilidade:{situacao:'Não contatar'}}};
+  const state={saved:[],form:null,rendered:0,popup:null,popupBlocked:false};
+  const ctx={A:{},S:{filtro:'Candidato',busca:'',ordCadastros:'recente',candFiltro:'todos'},DB:{funcionarios:[f,blocked,recent],projetos:[]},PORTAL_DATA_META:{revision:7,permissions:{recruitView:view,recruitEdit:edit}},aviso:'',esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),fmtDate:v=>v,sBadge:()=>'',avatarHtml:()=>'',ICONS:{},busy:()=>{},toast:m=>{state.message=m;},render:()=>{state.rendered++;},
+    getF:id=>[f,blocked,recent].find(x=>x.id===id),openForm:(title,fields,values,save)=>{state.form={title,fields,values,save};},localStorage:{setItem(){}},
+    window:{open(){if(state.popupBlocked)return null;state.popup={closed:false,close(){this.closed=true;}};return state.popup;}},
+    rhApi:async(path,options)=>{if(path.startsWith('/staff-files'))return {url:'https://files.invalid/cv'};const data=JSON.parse(options.body);state.saved.push(data);return {revision:data.revision+1,recrutamento:{curriculo:{arquivo:f.curriculo,abertoEm:'2026-12-06T10:00:00Z'}}};}};
+  vm.createContext(ctx);
+  vm.runInContext(html.slice(html.indexOf('const CAND_DECISOES'),html.indexOf('\n}',html.indexOf('<button class="fab" onclick="A.novoFunc()"',html.indexOf('function vFunc()')))+2),ctx);
+  vm.runInContext(html.slice(html.indexOf('A.ordenarCadastros='),html.indexOf('A.buscar = v=>')),ctx);
+  return {ctx,f,recent,blocked,state};
+}
+test('tela de candidatos ordena os mais recentes, filtra fila e mantém ficha encerrada consultável',()=>{
+  const {ctx,f,blocked}=candidateUI();
+  let ui=vm.runInContext('vFunc()',ctx);
+  assert.ok(ui.includes('Mais recentes primeiro'));
+  assert.ok(ui.indexOf('Ana Exemplo')<ui.indexOf('Zélia Exemplo'));
+  assert.ok(ui.indexOf('Zélia Exemplo')<ui.indexOf('Bruno Exemplo'));
+  assert.ok(ui.includes('Currículo não aberto'));
+  assert.ok(ui.includes('Não contatar'));
+  vm.runInContext('A.candFiltro("fila")',ctx);ui=vm.runInContext('vFunc()',ctx);assert.ok(!ui.includes('Bruno Exemplo'));
+  vm.runInContext('A.candFiltro("encerrados")',ctx);ui=vm.runInContext('vFunc()',ctx);assert.ok(ui.includes('Bruno Exemplo'));assert.ok(!ui.includes('Ana Exemplo'));
+  ctx.person=blocked;
+  ui=vm.runInContext('vCandidate(person)',ctx);
+  assert.match(ui,/&lt;Vaga anterior>/);assert.match(ui,/&lt;texto>/);
+  assert.equal(vm.runInContext('candDuplicate({telefone:"+55 (35) 99999-0101"})[0].id',ctx),f.id);
+});
+test('interface abre o currículo antes de gravar abertura e mantém revisão manual',async()=>{
+  const {ctx,f,state}=candidateUI();
+  await ctx.A.candAbrir(f.id);
+  assert.equal(state.popup.location,'https://files.invalid/cv');
+  assert.equal(state.saved[0].action,'abrir-cv');
+  assert.equal(state.saved[0].revisado,undefined);
+  await ctx.A.candRevisar(f.id);
+  assert.equal(state.saved[1].action,'revisar-cv');assert.equal(state.saved[1].revision,8);
+  assert.equal(state.saved[1].revisado,true);
+  state.popupBlocked=true;await ctx.A.candAbrir(f.id);assert.equal(state.saved.length,2);
+});
+test('formulário de contato mantém resultado e data; somente leitura não mostra controles de edição',async()=>{
+  const {ctx,f,state}=candidateUI();ctx.A.candContato(f.id);
+  assert.ok(state.form.fields.some(x=>x.k==='resultado'&&x.req));
+  await state.form.save({data:'2026-12-06',canal:'Telefone',resultado:'Indisponível',ate:'2027-03-01'});
+  assert.equal(state.saved[0].ate,'2027-03-01');
+  const read=candidateUI({edit:false});read.ctx.person=read.f;
+  const ui=vm.runInContext('vCandidate(person)',read.ctx);
+  assert.ok(ui.includes('Abrir currículo'));assert.ok(!ui.includes('Registrar contato'));assert.ok(!ui.includes('Marcar como revisado'));
 });

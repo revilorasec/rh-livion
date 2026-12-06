@@ -27,6 +27,25 @@ async function rhAccess(req:Request){const me=await identity(req);const q=await 
 function has(actions:string[],key:string){return actions.includes('*')||actions.includes(key);}
 function canReadDocuments(ctx:any){return ctx.userType==='INTERNO'&&(ctx.admin||has(ctx.actions,'rh.visualizar_documentos')||has(ctx.actions,'rh.editar_funcionarios'));}
 function canWriteDocuments(ctx:any){return ctx.userType==='INTERNO'&&(ctx.admin||has(ctx.actions,'rh.editar_funcionarios'));}
+function canReadRecruiting(ctx:any){
+  return ctx.userType==='INTERNO' && (ctx.admin || (has(ctx.actions,'rh.visualizar_documentos') && has(ctx.actions,'rh.visualizar_dados_sensiveis')));
+}
+function canEditRecruiting(ctx:any){return canReadRecruiting(ctx) && (ctx.admin || has(ctx.actions,'rh.editar_funcionarios'));}
+function recruitingCandidate(f:any){return f?.status==='Candidato'||f?.status==='Não Contratado'||Array.isArray(f?.recrutamento?.candidaturas);}
+function recruitingPhone(value:unknown){const d=String(value??'').replace(/\D/g,'');return /^55\d{10,11}$/.test(d)?d.slice(2):d;}
+function recruitingDuplicate(a:any,b:any){
+  const ae=email(a?.pessoal?.emailPessoal),be=email(b?.pessoal?.emailPessoal);
+  const ap=recruitingPhone(a?.pessoal?.telefonePessoal),bp=recruitingPhone(b?.pessoal?.telefonePessoal);
+  return (!!ae&&ae===be)||(ap.length>=10&&ap===bp);
+}
+const RECRUIT_DECISIONS=['Em análise','Aprovado','Não aprovado','Desistiu','Contratado'];
+const RECRUIT_CHANNELS=['Telefone','WhatsApp','E-mail','Presencial','Outro'];
+const RECRUIT_OUTCOMES=['Não atendeu','Sem resposta','Tem interesse','Entrevista marcada','Indisponível','Sem interesse','Outro'];
+const RECRUIT_POLICIES=['Liberado','Indisponível','Não contatar'];
+function recruitingDate(value:unknown){
+  if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const d=new Date(value+'T00:00:00Z');return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===value;
+}
 function safePart(value:string,fallback:string){const clean=String(value||'').normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Za-z0-9._-]+/g,'_').replace(/^\.+|\.+$/g,'').slice(0,100);return clean||fallback;}
 function validVacationPath(value:string){return /^ferias\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/.test(value)&&!value.includes('..');}
 function validStaffPath(value:string){return /^(curriculos\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+|funcionarios\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+)$/.test(value)&&!value.includes('..');}
@@ -44,7 +63,7 @@ function employeePayload(payload:any,f:any){
 }
 function employeeReferences(payload:any,f:any){const refs=new Set<string>();const add=(v:any)=>{const p=storedPath(v);if(validStaffPath(p))refs.add(p);};add(f.curriculo);add(f.foto);for(const d of (f.documentos||[]))add(d?.arquivo);for(const h of (payload.holerites||[]))if(String(h.funcionarioId)===String(f.id))add(h?.arquivo);return refs;}
 function vacationReferences(payload:any,f:any){const refs=new Set<string>();const add=(v:any)=>{const p=storedPath(v);if(validVacationPath(p))refs.add(p);};for(const r of (payload.ferias||[])){if(String(r.funcionarioId)!==String(f.id))continue;add(r?.comprovante?.arquivo);for(const p of (r.opcoesFuncionario||[]))for(const a of (p.anexos||[]))add(a?.arquivo);}return refs;}
-function sanitize(payload:any,ctx:any){const x=structuredClone(payload||{});delete x.bibliotecaRh;const salary=has(ctx.actions,'rh.visualizar_salarios');const bank=has(ctx.actions,'rh.visualizar_dados_bancarios');const sensitive=has(ctx.actions,'rh.visualizar_dados_sensiveis');const docs=ctx.userType==='INTERNO'&&has(ctx.actions,'rh.visualizar_documentos');if(Array.isArray(x.cargos)&&!salary)x.cargos=x.cargos.map((c:any)=>({...c,salario:null}));if(Array.isArray(x.regrasSalario)&&!salary)x.regrasSalario=x.regrasSalario.map((r:any)=>({...r,salario:null}));if(Array.isArray(x.funcionarios)){x.funcionarios=x.funcionarios.map((f:any)=>{const n={...f};if(!bank)n.bancos=[];if(!docs){n.documentos=[];n.foto=null;n.curriculo=null;}if(!sensitive){const p={...(n.pessoal||{})};['cpf','rg','cnh','pis','tituloEleitor','nascimento','endereco','estadoCivil','tipoSanguineo','emergenciaNome','emergenciaTelefone','emergenciaParentesco','emergencias','dependentes','saude','qualDoenca','quaisMedicamentos','tiposAlergias'].forEach(k=>{if(k in p)p[k]=null;});n.pessoal=p;n.observacoes=null;n.avaliacao=null;}return n;});}return x;}
+function sanitize(payload:any,ctx:any){const x=structuredClone(payload||{});delete x.bibliotecaRh;const salary=has(ctx.actions,'rh.visualizar_salarios');const bank=has(ctx.actions,'rh.visualizar_dados_bancarios');const sensitive=has(ctx.actions,'rh.visualizar_dados_sensiveis');const docs=ctx.userType==='INTERNO'&&has(ctx.actions,'rh.visualizar_documentos');if(Array.isArray(x.cargos)&&!salary)x.cargos=x.cargos.map((c:any)=>({...c,salario:null}));if(Array.isArray(x.regrasSalario)&&!salary)x.regrasSalario=x.regrasSalario.map((r:any)=>({...r,salario:null}));if(Array.isArray(x.funcionarios)){x.funcionarios=x.funcionarios.map((f:any)=>{const n={...f};if(!canReadRecruiting(ctx))delete n.recrutamento;if(!bank)n.bancos=[];if(!docs){n.documentos=[];n.foto=null;n.curriculo=null;}if(!sensitive){const p={...(n.pessoal||{})};['cpf','rg','cnh','pis','tituloEleitor','nascimento','endereco','estadoCivil','tipoSanguineo','emergenciaNome','emergenciaTelefone','emergenciaParentesco','emergencias','dependentes','saude','qualDoenca','quaisMedicamentos','tiposAlergias'].forEach(k=>{if(k in p)p[k]=null;});n.pessoal=p;n.observacoes=null;n.avaliacao=null;}return n;});}return x;}
 async function audit(actor:string,action:string,target:string,detail:any={}){await db.from('access_audit').insert({actor_email:actor,action,target,detail});}
 
 function libraryData(payload:any){return payload.bibliotecaRh||{categorias:[{id:'contratacao',nome:'Contratação — assinatura'},{id:'orientacoes',nome:'Normas e orientações'},{id:'comunicados',nome:'Comunicados e avisos'}],documentos:[]};}
@@ -57,7 +76,7 @@ Deno.serve(async(req)=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors(origin)});
   try{
     const url=new URL(req.url),base='/rh-api',i=url.pathname.indexOf(base),path=i>=0?url.pathname.slice(i+base.length)||'/':'/';
-    if(path==='/health'&&req.method==='GET')return reply(origin,200,{ok:true,service:'rh-api',version:23});
+    if(path==='/health'&&req.method==='GET')return reply(origin,200,{ok:true,service:'rh-api',version:24});
     const ctx=await rhAccess(req);
     if(ctx.userType!=='INTERNO')throw new Error('FORBIDDEN');
 
@@ -186,11 +205,64 @@ Deno.serve(async(req)=>{
       const current=await row();if((!ctx.admin&&linkedEmployee(current.payload,ctx,false))||!canWriteDocuments(ctx))throw new Error('FORBIDDEN');const objectPath=String(url.searchParams.get('path')||'');if(!validStaffPath(objectPath))return reply(origin,400,{error:'Caminho de arquivo inválido'});const removed=await db.storage.from(STAFF_BUCKET).remove([objectPath]);if(removed.error)throw removed.error;await audit(ctx.me.email,'RH_STAFF_FILE_DELETE',objectPath);return reply(origin,200,{ok:true});
     }
 
+    if(path==='/recruiting'&&req.method==='POST'){
+      if(!canEditRecruiting(ctx))throw new Error('FORBIDDEN');
+      const current=await row();if(!ctx.admin&&linkedEmployee(current.payload,ctx,false))throw new Error('FORBIDDEN');
+      const body=await req.json();
+      if(!Number.isSafeInteger(body?.revision)||body.revision<0)return reply(origin,428,{error:'Revisão obrigatória. Recarregue os dados.'});
+      if(body.revision!==current.revision)return reply(origin,409,{error:'A base foi alterada. Recarregue antes de salvar.'});
+      const payload=structuredClone(current.payload),f=(payload.funcionarios||[]).find((x:any)=>x.id===body.id);
+      if(!recruitingCandidate(f))return reply(origin,404,{error:'Cadastro de candidato não encontrado.'});
+      const action=String(body.action||''), now=new Date().toISOString(), actor=ctx.me.email;
+      const bad=(error:string)=>reply(origin,400,{error});
+      const nota=typeof body.nota==='string'?body.nota.trim():'';
+      if(nota.length>2000)return bad('Use até 2.000 caracteres na observação.');
+      const rec=f.recrutamento||{candidaturas:[],historicoContato:[]};
+      if(action==='candidatura'){
+        const vaga=typeof body.vaga==='string'?body.vaga.trim():'';
+        if(!vaga||vaga.length>160)return bad('Informe a vaga com até 160 caracteres.');
+        rec.candidaturas.unshift({id:crypto.randomUUID(),vaga,criadoEm:now,criadoPor:actor,status:'Em análise',nota,decisoes:[]});
+      }else if(action==='contato'){
+        if(!RECRUIT_CHANNELS.includes(body.canal)||!RECRUIT_OUTCOMES.includes(body.resultado)||!recruitingDate(body.data))return bad('Confira a data, o canal e o resultado do contato.');
+        if(body.ate&&(body.resultado!=='Indisponível'||!recruitingDate(body.ate)))return bad('Informe uma data válida para indisponibilidade.');
+        const vaga=rec.candidaturas.find((x:any)=>x.id===body.candidaturaId);
+        if(body.candidaturaId&&!vaga)return bad('Candidatura não encontrada.');
+        rec.historicoContato.unshift({id:crypto.randomUUID(),data:body.data,canal:body.canal,resultado:body.resultado,nota,registradoEm:now,por:actor,candidaturaId:vaga?.id||null,vaga:vaga?.vaga||null});
+        if(body.resultado==='Indisponível'&&rec.disponibilidade?.situacao!=='Não contatar'){
+          rec.disponibilidade={situacao:'Indisponível',ate:body.ate||null,nota,em:now,por:actor};
+          (rec.historicoDisponibilidade||=[]).unshift(rec.disponibilidade);
+        }
+      }else if(action==='disponibilidade'){
+        if(!RECRUIT_POLICIES.includes(body.situacao)||(body.ate&&(body.situacao!=='Indisponível'||!recruitingDate(body.ate))))return bad('Confira a situação e a data de disponibilidade.');
+        rec.disponibilidade={situacao:body.situacao,ate:body.ate||null,nota,em:now,por:actor};
+        (rec.historicoDisponibilidade||=[]).unshift(rec.disponibilidade);
+      }else if(action==='decisao'){
+        const app=rec.candidaturas.find((x:any)=>x.id===body.candidaturaId);
+        if(!app||!RECRUIT_DECISIONS.includes(body.status))return bad('Confira a vaga e a decisão.');
+        app.status=body.status;app.decisoes=app.decisoes||[];
+        app.decisoes.unshift({status:body.status,nota,em:now,por:actor});
+      }else if(action==='abrir-cv'||action==='revisar-cv'){
+        if(!f.curriculo||body.arquivo!==f.curriculo)return reply(origin,409,{error:'O currículo mudou. Recarregue antes de continuar.'});
+        const cv=rec.curriculo?.arquivo===f.curriculo?rec.curriculo:{arquivo:f.curriculo};
+        if(action==='abrir-cv'){cv.abertoEm=now;cv.abertoPor=actor;}
+        else if(body.revisado===true){cv.revisadoEm=now;cv.revisadoPor=actor;}
+        else if(body.revisado===false){delete cv.revisadoEm;delete cv.revisadoPor;}
+        else return bad('Informe se o currículo já foi revisado.');
+        rec.curriculo=cv;
+      }else return bad('Ação de recrutamento inválida.');
+      f.recrutamento=rec;
+      const next=current.revision+1;
+      const saved=await db.from('portal_rh_data').update({payload,revision:next,updated_at:now,updated_by:actor}).eq('id',1).eq('revision',current.revision).select('revision').maybeSingle();
+      if(saved.error)throw saved.error;
+      if(!saved.data)return reply(origin,409,{error:'A base foi alterada. Recarregue antes de salvar.'});
+      await audit(actor,'RH_RECRUITING_SAVE',f.id,{action});
+      return reply(origin,200,{ok:true,recrutamento:rec,revision:next});
+    }
     if(path==='/data'&&req.method==='GET'){
       const current=await row(),f=ctx.admin?null:linkedEmployee(current.payload,ctx,false);
       if(f){const data=employeePayload(current.payload,f);return reply(origin,200,{ok:true,empty:false,revision:current.revision,updatedAt:current.updated_at,updatedBy:current.updated_by,data,userType:ctx.userType,user:ctx.me,employeeOnly:true,employeeId:f.id,permissions:{salary:false,bank:false,sensitive:true,documents:true,edit:false,upload:true}});}
       if(!ctx.admin&&!has(ctx.actions,'rh.visualizar_dados_basicos'))throw new Error('FUNCIONARIO_NAO_VINCULADO');
-      const empty=!current.payload||Object.keys(current.payload).length===0;return reply(origin,200,{ok:true,empty,revision:current.revision,updatedAt:current.updated_at,updatedBy:current.updated_by,data:empty?{}:sanitize(current.payload,ctx),userType:ctx.userType,user:ctx.me,employeeOnly:false,permissions:{salary:has(ctx.actions,'rh.visualizar_salarios'),bank:has(ctx.actions,'rh.visualizar_dados_bancarios'),sensitive:has(ctx.actions,'rh.visualizar_dados_sensiveis'),documents:ctx.userType==='INTERNO'&&has(ctx.actions,'rh.visualizar_documentos'),edit:has(ctx.actions,'rh.editar_funcionarios')}});
+      const empty=!current.payload||Object.keys(current.payload).length===0;return reply(origin,200,{ok:true,empty,revision:current.revision,updatedAt:current.updated_at,updatedBy:current.updated_by,data:empty?{}:sanitize(current.payload,ctx),userType:ctx.userType,user:ctx.me,employeeOnly:false,permissions:{salary:has(ctx.actions,'rh.visualizar_salarios'),bank:has(ctx.actions,'rh.visualizar_dados_bancarios'),sensitive:has(ctx.actions,'rh.visualizar_dados_sensiveis'),documents:ctx.userType==='INTERNO'&&has(ctx.actions,'rh.visualizar_documentos'),edit:has(ctx.actions,'rh.editar_funcionarios'),recruitView:canReadRecruiting(ctx),recruitEdit:canEditRecruiting(ctx)}});
     }
     if(path==='/data'&&req.method==='PUT'){
       if(ctx.userType!=='INTERNO'||!has(ctx.actions,'rh.editar_funcionarios'))throw new Error('FORBIDDEN');
@@ -198,7 +270,23 @@ Deno.serve(async(req)=>{
       const current=await row();if(!ctx.admin&&linkedEmployee(current.payload,ctx,false))throw new Error('FORBIDDEN');if(current.revision!==body.revision)return reply(origin,409,{error:'A base foi alterada. Recarregue antes de salvar.'});
       const incoming=structuredClone(body.data),safe=['id','nome','status','empresa','cargo','nivel','departamento','tipoVinculo','linkedin','dataAdmissao','dataDemissao','pasta','loginEmail','perfilRh'];
       if(ctx.admin||has(ctx.actions,'rh.visualizar_documentos'))safe.push('foto','curriculo','documentos');if(ctx.admin||has(ctx.actions,'rh.visualizar_dados_sensiveis'))safe.push('pessoal','avaliacao','obsAvaliacao','motivosObs','observacoes');if(ctx.admin||has(ctx.actions,'rh.visualizar_dados_bancarios'))safe.push('bancos');
-      const byId=new Map((current.payload.funcionarios||[]).map((f:any)=>[String(f.id),f]));const funcionarios=(incoming.funcionarios||[]).map((f:any)=>{const old=byId.get(String(f.id));if(!old)return {...f,pessoal:f.pessoal||{},bancos:f.bancos||[],documentos:f.documentos||[],projetos:f.projetos||[]};const n={...old};safe.forEach(k=>{if(k in f)n[k]=f[k];});return n;});
+      const originals=current.payload.funcionarios||[];
+      const byId=new Map(originals.map((f:any)=>[String(f.id),f]));
+      const submitted=incoming.funcionarios||[];
+      if(!Array.isArray(submitted))return reply(origin,400,{error:'Cadastros inválidos.'});
+      for(const f of submitted){
+        if(byId.has(String(f.id))||f.status!=='Candidato')continue;
+        if(originals.some((old:any)=>recruitingDuplicate(old,f)))return reply(origin,409,{error:'Já existe um cadastro com este e-mail ou telefone. Use a ficha existente.'});
+      }
+      const now=new Date().toISOString();
+      const funcionarios=submitted.map((f:any)=>{
+        const old:any=byId.get(String(f.id));
+        if(!old){
+          const {recrutamento:_ignore,cadastradoEm:_date,...newRecord}=f;
+          return {...newRecord,cadastradoEm:now,pessoal:f.pessoal||{},bancos:f.bancos||[],documentos:f.documentos||[],projetos:f.projetos||[]};
+        }
+        const n={...old};safe.forEach(k=>{if(k in f)n[k]=f[k];});return n;
+      });
       const linked=new Map<string,string>();for(const f of funcionarios){if(!isEmployeeAccess(f))continue;const e=email(f.loginEmail);if(!/^\S+@\S+\.\S+$/.test(e))return reply(origin,400,{error:`E-mail de acesso inválido em ${f.nome||f.id}`});if(linked.has(e))return reply(origin,409,{error:'O mesmo e-mail de acesso está vinculado a mais de um funcionário.'});linked.set(e,String(f.id));}
       const payload={...current.payload,...incoming,bibliotecaRh:current.payload.bibliotecaRh,funcionarios,cargos:current.payload.cargos||[],regrasSalario:current.payload.regrasSalario||[],projetos:current.payload.projetos||[],clientes:current.payload.clientes||[]},next=body.revision+1;
       const saved=await db.from('portal_rh_data').update({payload,revision:next,updated_at:new Date().toISOString(),updated_by:ctx.me.email}).eq('id',1).eq('revision',body.revision).select('revision').maybeSingle();if(saved.error)throw saved.error;if(!saved.data)return reply(origin,409,{error:'A base foi alterada. Recarregue antes de salvar.'});await audit(ctx.me.email,'RH_DATA_SAVE','RH',{revision:next});return reply(origin,200,{ok:true,revision:next});
