@@ -201,6 +201,8 @@ body.portal-embedded .gate .mark{display:none}
 .cand-badges{display:flex;flex-wrap:wrap;gap:5px;grid-column:1/-1;width:100%;margin:.4rem 0}
 .cand-row{flex-wrap:wrap}.cand-actions{flex-wrap:wrap;margin:.7rem 0}.cand-item{flex-wrap:wrap;gap:8px}.cand-item .inf{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap}
 @media(max-width:540px){.cand-actions .btn{white-space:normal}.cand-item .btn{margin-left:0}.cand-row .cand-badges .badge{white-space:normal}}
+
+.salary-modal{max-width:1000px!important}.salary-scroll{overflow-x:auto;margin:12px 0}.salary-table{width:100%;border-collapse:collapse;font-size:.86rem}.salary-table th,.salary-table td{text-align:right;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}.salary-table th:first-child,.salary-table td:first-child{text-align:left}.salary-table th{background:var(--bg)}.salary-table small{display:block;font-size:.75rem}.salary-complement{background:#fff5d6}.salary-person{display:block;margin-top:6px}.salary-warning{color:#a14d00;font-size:.75rem}.salary-modal select{max-width:180px;padding:8px;border:1px solid var(--line);border-radius:8px}
 </style>
 </head>
 <body>
@@ -290,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.22.0";
+const APP_VER = "1.23.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -636,7 +638,22 @@ function getProj(id){ return DB.projetos.find(p=>p.id===id); }
 function getCli(id){ return DB.clientes.find(c=>c.id===id); }
 function projClientes(p){ const ids = (p.clientes&&p.clientes.length)?p.clientes:(p.clienteId?[p.clienteId]:[]); return ids.map(getCli).filter(Boolean); }
 function projClientesNome(p){ const c=projClientes(p); return c.length?c.map(x=>x.nome).join(", "):""; }
-function salarioDe(f){ const c=DB.cargos.find(c=>c.cargo===f.cargo && String(c.nivel||"")===String(f.nivel||"")); return c?c.salario:null; }
+function salaryNorm(v){return String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();}
+function electronicsRole(v){return ['tecnicoemeletronica','tecnicoeletronico'].includes(salaryNorm(typeof v==='object'?v.cargo||v.nome:v))||String(v?.cbo||'').replace(/\D/g,'')==='313215';}
+function electronicsEmployee(payload,f){return electronicsRole(f)||(payload.cargosMeta||[]).some(m=>m.nome===f.cargo&&electronicsRole(m))||(payload.cargos||[]).some(c=>c.cargo===f.cargo&&electronicsRole(c));}
+function salaryScaled(value,digits){const s=String(value??'').trim().replace(',','.');if(!/^\d+(\.\d+)?$/.test(s))throw new Error('Informe valores numéricos positivos.');const [whole,frac='']=s.split('.'),scale=10n**BigInt(digits);let n=BigInt(whole)*scale+BigInt((frac+'0'.repeat(digits)).slice(0,digits));if(Number(frac[digits]||'0')>=5)n++;if(n>1000000000000n)throw new Error('Valor acima do limite.');return Number(n);}
+function salaryPreview(levels,percent='',minimum=''){
+ const units=String(percent??'').trim()===''?0:salaryScaled(percent,6);if(units>1000000000)throw new Error('Percentual deve estar entre 0 e 1000%.');const floor=String(minimum??'').trim()===''?null:salaryScaled(minimum,2);if(floor===0)throw new Error('O piso deve ser maior que zero.');
+ if(levels.length!==7||new Set(levels.map(x=>String(x.nivel))).size!==7||levels.some(x=>! /^[0-6]$/.test(String(x.nivel))))throw new Error('A tabela deve conter exatamente os níveis 0 a 6.');
+ const rows=[...levels].sort((a,b)=>Number(a.nivel)-Number(b.nivel)).map(x=>{const before=salaryScaled(x.salario,2);if(before<=0)throw new Error('Salário vigente inválido.');const adjusted=Number((BigInt(before)*(100000000n+BigInt(units))+50000000n)/100000000n),after=String(x.nivel)==='0'&&floor!==null?Math.max(adjusted,floor):adjusted;return {nivel:String(x.nivel),anterior:before/100,novo:after/100,aumento:(after-before)/100,percentualEfetivo:Math.round((after-before)*1000000/before)/10000,complemento:(after-adjusted)/100};});
+ return {percentual:units/1000000,minimo:floor===null?null:floor/100,rows,changed:rows.some(x=>x.aumento!==0)};
+}
+function effectiveSalaryVersion(table,today){return [...(table?.versoes||[])].filter(v=>v.vigencia<=today).sort((a,b)=>b.vigencia.localeCompare(a.vigencia)||b.sequencia-a.sequencia)[0]||null;}
+function salaryLevels(table,today){return (effectiveSalaryVersion(table,today)?.novos||[]).map(x=>({nivel:String(x.nivel),salario:x.salario??x.novo}));}
+function employeeSalary(payload,f){if(f.salarioIndividual!==null&&f.salarioIndividual!==undefined)return Number(f.salarioIndividual);const table=(payload.tabelasSalariais||[]).find(t=>electronicsEmployee(payload,f)&&t.salariosPreservados?.[f.id]);if(table)return table.salariosPreservados[f.id].salario;const c=(payload.cargos||[]).find(c=>c.cargo===f.cargo&&String(c.nivel??'')===String(f.nivel??'')&&(!c.empresa||String(f.empresa||'').split(',').map(x=>x.trim()).includes(c.empresa)));return c?.salario??null;}
+
+
+function salarioDe(f){return employeeSalary(DB,f); }
 function docStatus(d){
   if(!d.validade) return "";
   const dias = Math.floor((new Date(d.validade+"T12:00") - new Date())/86400000);
@@ -1150,7 +1167,7 @@ function vFicha(){
       <div class="q"><small>Admissão</small><b>${fmtDate(f.dataAdmissao)}</b></div>
       <div class="q"><small>Tempo de empresa</small><b>${tempoEmpresa(f.dataAdmissao,f.dataDemissao)||"—"}</b></div>
       ${f.dataDemissao?`<div class="q"><small>Desligamento</small><b>${fmtDate(f.dataDemissao)}</b></div>`:""}
-      <div class="q"><small>Salário (tabela)</small><b>${money(sal)}</b></div>
+      <div class="q"><small>Salário / referência preservada</small><b>${money(sal)}</b></div>
       <div class="q"><small>E-mail de acesso ao RH</small><b>${f.perfilRh==="FUNCIONARIO"?esc(f.loginEmail||"Não informado"):"Não habilitado"}</b></div>
     </div>
   </div>
@@ -1208,6 +1225,13 @@ function vProj(){
   </div>`;
 }
 
+function salaryTodayUI(){return new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo'}).format(new Date());}
+function electronicsTable(){return (DB.tabelasSalariais||[]).find(t=>t.id==='tecnico-eletronica-rh');}
+function salaryCanEdit(){return !PORTAL_DATA_META?.employeeOnly&&PORTAL_DATA_META?.permissions?.salary&&PORTAL_DATA_META?.permissions?.edit;}
+function salaryPreviewHTML(preview){return `<div class="salary-scroll"><table class="salary-table"><thead><tr><th>Nível</th><th>Salário vigente</th><th>Aumento</th><th>% efetivo</th><th>Novo salário</th></tr></thead><tbody>${preview.rows.map(r=>`<tr class="${r.complemento?'salary-complement':''}"><td>${esc(r.nivel)}</td><td>${money(r.anterior)}</td><td>${money(r.aumento)}</td><td>${r.percentualEfetivo.toLocaleString('pt-BR',{maximumFractionDigits:4})}%</td><td><b>${money(r.novo)}</b>${r.complemento?`<small>Complemento do piso: ${money(r.complemento)}</small>`:''}</td></tr>`).join('')}</tbody></table></div>`;}
+function salaryRoleDetails(table){const levels=salaryLevels(table,salaryTodayUI()),active=effectiveSalaryVersion(table,salaryTodayUI());return `<div style="margin-top:12px"><div class="sub">Tabela de ${esc(table.empresa)} · CBO ${esc(table.cbo)} · Vigência ${fmtDate(active?.vigencia)}</div>${levels.map(c=>{const people=DB.funcionarios.filter(f=>electronicsEmployee(DB,f)&&String(f.nivel??'')===c.nivel);return `<div class="rowitem"><div class="inf"><b>Nível ${c.nivel}</b>${people.map(f=>{const preserved=employeeSalary(DB,f),different=preserved!=null&&salaryScaled(preserved,2)!==salaryScaled(c.salario,2);return `<span class="salary-person">${esc(f.nome)} · ${esc(f.status||'')}${preserved!=null?` · Valor preservado: ${money(preserved)}`:''}${different?' <strong class="salary-warning">Diverge da tabela</strong>':''}</span>`;}).join('')||'<span>Sem colaborador vinculado</span>'}</div><b>${money(c.salario)}</b></div>`;}).join('')}<div class="readonly-note">O enquadramento e os reajustes alteram a tabela de referência. Valores individuais e referências anteriores preservadas não são reajustados automaticamente.</div><div class="acts" style="margin:12px 0">${salaryCanEdit()?'<button class="btn" onclick="A.adjustSalary()">Reajustar tabela salarial</button>':''}</div><h3>Histórico da tabela</h3>${[...table.versoes].reverse().map(v=>`<details class="document-group"><summary><span>${v.tipo==='implantacao'?'Tabela inicial':'Reajuste de '+v.percentual.toLocaleString('pt-BR')+'%'} · vigência ${fmtDate(v.vigencia)}${v.vigencia>salaryTodayUI()?' · Agendado':''}</span></summary><div class="document-group-body"><p class="readonly-note">Responsável: ${esc(v.usuario)} · Registro: ${esc(new Date(v.registradoEm).toLocaleString('pt-BR'))}${v.minimoInformado!=null?' · Piso informado: '+money(v.minimoInformado):''}</p>${salaryPreviewHTML({rows:v.novos.map(n=>{const before=v.anteriores.find(o=>String(o.nivel)===String(n.nivel))?.salario??0,p=v.previa?.find(p=>p.nivel===n.nivel);return {nivel:n.nivel,anterior:before,novo:n.salario,aumento:n.salario-before,percentualEfetivo:before?Math.round((n.salario/before-1)*10000)/100:0,complemento:p?.complemento||0};})})}${v.legado?`<details><summary>Tabela e vínculos anteriores preservados</summary><div class="salary-scroll"><table class="salary-table"><thead><tr><th>Nível anterior</th><th>Salário anterior</th></tr></thead><tbody>${v.legado.niveis.map(n=>`<tr><td>${esc(n.nivel)}</td><td>${money(n.salario)}</td></tr>`).join('')}</tbody></table></div>${v.legado.vinculos.map(f=>`<p class="readonly-note">${esc(f.nome)} · Nível ${esc(f.nivel??'—')} · ${esc(f.status)} · ${money(f.salario)}</p>`).join('')}</details>`:''}</div></details>`).join('')}</div>`;}
+
+
 function vCargos(){
   const grupos = {};
   DB.cargos.forEach(c=>{ (grupos[c.cargo]=grupos[c.cargo]||[]).push(c); });
@@ -1239,7 +1263,7 @@ function vCargos(){
         ${nAtivos?`<span class="badge b-info">${nAtivos} ativo${nAtivos>1?"s":""}</span>`:""}
         <span style="color:var(--mut);font-size:.8rem">${open?"▲":"▼"}</span>
       </div>
-      ${open?`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:6px">
+      ${open?((electronicsRole(nome)||electronicsRole(meta))&&electronicsTable()?salaryRoleDetails(electronicsTable()):`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:6px">
         ${meta&&meta.observacao?`<div style="font-size:.83rem;color:var(--mut);padding:2px 2px 8px">📝 ${esc(meta.observacao)}</div>`:""}
         ${nvs.map(c=>{ const idx = DB.cargos.indexOf(c);
           return `<div class="rowitem"><div class="inf"><b>Nível ${nv(c.nivel)}</b>
@@ -1248,11 +1272,11 @@ function vCargos(){
             <button class="iconbtn" onclick="A.editCargo(${idx})">${ICONS.edit}</button>
             <button class="iconbtn" onclick="A.delCargo(${idx})">${ICONS.del}</button></div>`;}).join("")||`<div class="empty" style="padding:10px">Nenhum nível ainda — adicione o primeiro</div>`}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-          <button class="btn sec sm" onclick="A.addNivel('${key}')">${ICONS.plus} Adicionar nível</button>
+          ${(electronicsRole(nome)||electronicsRole(meta))&&salaryCanEdit()?`<button class="btn" onclick="A.salaryInitialize()">Implantar tabela RH (0 a 6)</button>`:""}<button class="btn sec sm" onclick="A.addNivel('${key}')">${ICONS.plus} Adicionar nível</button>
           <button class="btn ghost sm" onclick="A.editCargoMeta('${key}')">${ICONS.edit} Editar cargo</button>
           <button class="btn danger sm" onclick="A.delCargoMeta('${key}')">${ICONS.del} Excluir cargo</button>
         </div>
-      </div>`:""}
+      </div>`):""}
     </div>`;}).join("") || `<div class="empty card">Nenhum cargo — clique em “Novo cargo”</div>`}
   </div>`;
 }
@@ -1328,6 +1352,11 @@ function confirmar(msg, fn){
 }
 /* ---------------- ações ---------------- */
 const A = {};
+A.salaryReload=async()=>{const j=await rhApi('/data');DB=j.data;PORTAL_DATA_META=j;rawSnapshot=JSON.stringify(DB);normalizeDB();S.view='cargos';S.cargoOpen=electronicsTable()?.cargo||S.cargoOpen;render();};
+A.salaryInitialize=async()=>{if(!salaryCanEdit())return;try{const data=await rhApi('/salary-table');if(data.table){await A.salaryReload();return;}const operationId=crypto.randomUUID(),ov=document.createElement('div');ov.className='overlay';ov.innerHTML=`<div class="modal salary-modal"><h3>Implantar tabela — RH Comércio e Serviços</h3><p class="sub">Serão cadastrados exatamente os níveis 0 a 6. A tabela e todos os vínculos anteriores ficarão no histórico. Valores atualmente exibidos serão preservados como referência, sem alteração dos registros fora do enquadramento selecionado.</p><div class="salary-scroll"><table class="salary-table"><thead><tr><th>Nível</th><th>Salário-base inicial</th></tr></thead><tbody>${[1621,1950,2284.28,2621.67,2936.38,3250,3600].map((v,i)=>`<tr><td>${i}</td><td>${money(v)}</td></tr>`).join('')}</tbody></table></div><h4>Enquadrar colaboradores ativos</h4>${data.employees.filter(f=>f.status==='Ativo').map(f=>`<div class="rowitem"><div class="inf"><b>${esc(f.nome)}</b><span>Nível atual: ${esc(f.nivel??'—')} · Valor preservado: ${money(f.salario)}</span></div><select aria-label="Novo nível de ${esc(f.nome)}" data-salary-binding="${f.id}"><option value="">Manter cadastro</option>${[0,1,2,3,4,5,6].map(n=>`<option value="${n}">Nível ${n}</option>`).join('')}</select></div>`).join('')}<p class="readonly-note">Vigência inicial: ${fmtDate(data.today)}. Cadastros inativos e vínculos legados não serão modificados.</p><div class="acts"><button class="btn ghost" data-close>Cancelar</button><button class="btn" data-save>Confirmar implantação</button></div><div data-message role="status"></div></div>`;document.body.appendChild(ov);ov.querySelector('[data-close]').onclick=()=>ov.remove();let saving=false,done=false;const button=ov.querySelector('[data-save]');let submitted;button.onclick=async()=>{if(saving||done)return;const bindings=[...ov.querySelectorAll('[data-salary-binding]')].filter(e=>e.value!=='').map(e=>({id:e.dataset.salaryBinding,nivel:e.value}));if(!bindings.length){toast('Selecione os colaboradores a enquadrar.');return;}submitted=submitted||{action:'initialize',operationId,revision:data.revision,bindings};saving=true;button.disabled=true;ov.querySelectorAll('select').forEach(e=>e.disabled=true);try{await rhApi('/salary-table',{method:'POST',body:JSON.stringify(submitted)});done=true;button.textContent='Implantação concluída';ov.querySelector('[data-message]').textContent='Tabela inicial e histórico salvos.';await A.salaryReload();ov.remove();toast('✅ Tabela inicial implantada; valores anteriores preservados.');}catch(e){ov.querySelector('[data-message]').textContent=e.message;}finally{saving=false;if(!done)button.disabled=false;}};}catch(e){toast('❌ '+e.message);}};
+A.adjustSalary=async()=>{if(!salaryCanEdit())return;try{const data=await rhApi('/salary-table');if(!data.table)throw Error('Implante a tabela inicial.');const operationId=crypto.randomUUID(),ov=document.createElement('div');ov.className='overlay';ov.innerHTML=`<div class="modal salary-modal"><h3>Reajustar tabela salarial</h3><p class="sub">${esc(data.table.cargo)} · ${esc(data.table.empresa)}. A prévia sempre usa os valores vigentes carregados na abertura. Os salários individuais permanecem preservados.</p><div class="formgrid"><div class="fld"><label for="salary-percent">Percentual do dissídio (%)</label><input id="salary-percent" type="number" min="0" max="1000" step="any" placeholder="Ex.: 5"></div><div class="fld"><label for="salary-minimum">Novo salário mínimo ou piso (R$) — opcional</label><input id="salary-minimum" type="number" min="0.01" step="0.01" placeholder="Ex.: 1710,00"></div><div class="fld full"><label for="salary-effective">Data de vigência</label><input id="salary-effective" type="date" value="${data.today}" min="${data.table.versoes.at(-1).vigencia}"></div></div><p class="readonly-note">Com dissídio vazio ou zero, somente o nível 0 pode receber complemento do piso.</p><div id="salary-preview"></div><div class="acts"><button class="btn ghost" data-close>Cancelar</button><button class="btn" data-confirm disabled>Confirmar reajuste</button></div><div data-message role="status"></div></div>`;document.body.appendChild(ov);const q=s=>ov.querySelector(s),button=q('[data-confirm]');q('[data-close]').onclick=()=>ov.remove();let saving=false,done=false,preview,submitted;const recalc=()=>{if(saving||submitted)return;try{preview=salaryPreview(data.levels,q('#salary-percent').value,q('#salary-minimum').value);q('#salary-preview').innerHTML=salaryPreviewHTML(preview);button.disabled=!preview.changed||!q('#salary-effective').value||q('#salary-effective').value<data.table.versoes.at(-1).vigencia;q('[data-message]').textContent='';}catch(e){q('#salary-preview').textContent=e.message;button.disabled=true;}};ov.querySelectorAll('input').forEach(el=>el.addEventListener('input',recalc));recalc();button.onclick=async()=>{if(saving||done||button.disabled)return;submitted=submitted||{action:'adjust',operationId,revision:data.revision,percentual:q('#salary-percent').value,minimo:q('#salary-minimum').value,vigencia:q('#salary-effective').value};saving=true;button.disabled=true;ov.querySelectorAll('input').forEach(el=>el.disabled=true);try{const j=await rhApi('/salary-table',{method:'POST',body:JSON.stringify(submitted)});done=true;button.textContent='Reajuste registrado';q('[data-close]').textContent='Fechar';q('[data-message]').textContent=j.repeated?'Esta confirmação já havia sido salva. Nenhum reajuste adicional foi aplicado.':'Versão salva no histórico. Valores individuais preservados.';await A.salaryReload();}catch(e){q('[data-message]').textContent=e.message;}finally{saving=false;if(!done)button.disabled=false;}};}catch(e){toast('❌ '+e.message);}};
+
+
 A.loadLibrary=async()=>{if(!canUseLibrary())return;try{LIBRARY_ERROR='';LIBRARY=await rhApi('/library');}catch(e){LIBRARY_ERROR=e.message;}if(S.view==='library')render();};
 A.filterLibrary=value=>{LIBRARY_SEARCH=value;document.getElementById('libraryRows').innerHTML=libraryRows();};
 A.librarySave=async(path,body)=>{try{busy(true);const result=await rhApi(path,{method:'POST',body:body instanceof FormData?body:JSON.stringify(body)});LIBRARY=result;LIBRARY_ERROR='';toast('✅ Biblioteca atualizada');return true;}catch(e){toast('❌ '+e.message);await A.loadLibrary();return false;}finally{busy(false);}};
@@ -2025,7 +2054,7 @@ A.exportar = async ()=>{
     busy(false);
     const wb = XLSX.utils.book_new();
     const add = (nome, rows)=> XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), nome);
-    add("Funcionarios", DB.funcionarios.map(f=>({ID:f.id, Nome:f.nome, Status:f.status, Empresa:f.empresa, Cargo:f.cargo, "Nível":f.nivel, "Admissão":f.dataAdmissao, "Desligamento":f.dataDemissao, "Tempo de empresa":tempoEmpresa(f.dataAdmissao,f.dataDemissao), "Salário (tabela)":salarioDe(f), LinkedIn:f.linkedin, "Telefone":f.pessoal.telefonePessoal, "E-mail":f.pessoal.emailProfissional||f.pessoal.emailPessoal, CPF:f.pessoal.cpf, RG:f.pessoal.rg, Nascimento:f.pessoal.nascimento, "Endereço":f.pessoal.endereco, "Estado civil":f.pessoal.estadoCivil, "Contato emergência":f.pessoal.emergenciaNome, "Tel. emergência":f.pessoal.emergenciaTelefone, "Tipo sanguíneo":f.pessoal.tipoSanguineo, "Avaliação":f.avaliacao, "Observações":f.observacoes })));
+    add("Funcionarios", DB.funcionarios.map(f=>({ID:f.id, Nome:f.nome, Status:f.status, Empresa:f.empresa, Cargo:f.cargo, "Nível":f.nivel, "Admissão":f.dataAdmissao, "Desligamento":f.dataDemissao, "Tempo de empresa":tempoEmpresa(f.dataAdmissao,f.dataDemissao), "Salário / referência preservada":salarioDe(f), LinkedIn:f.linkedin, "Telefone":f.pessoal.telefonePessoal, "E-mail":f.pessoal.emailProfissional||f.pessoal.emailPessoal, CPF:f.pessoal.cpf, RG:f.pessoal.rg, Nascimento:f.pessoal.nascimento, "Endereço":f.pessoal.endereco, "Estado civil":f.pessoal.estadoCivil, "Contato emergência":f.pessoal.emergenciaNome, "Tel. emergência":f.pessoal.emergenciaTelefone, "Tipo sanguíneo":f.pessoal.tipoSanguineo, "Avaliação":f.avaliacao, "Observações":f.observacoes })));
     add("Bancos", DB.funcionarios.flatMap(f=>f.bancos.map(b=>({Funcionario:f.nome, Banco:b.banco, "Agência":b.agencia, Conta:b.conta, "Tipo PIX":b.tipoPix, "Chave PIX":b.chavePix, "Obs":b.observacoes}))));
     add("Documentos", DB.funcionarios.flatMap(f=>f.documentos.map(d=>({Funcionario:f.nome, Tipo:d.tipo, "Emissão":d.emissao, Validade:d.validade, Arquivo:d.arquivo, Obs:d.observacoes}))));
     add("Clientes", DB.clientes.map(c=>({Nome:c.nome, "Empresa contratada":c.empresaContratada, CNPJ:c.cnpj, UF:c.uf, Cidade:c.cidade, Contato:c.contato, Telefone:c.telefone, Email:c.email})));
