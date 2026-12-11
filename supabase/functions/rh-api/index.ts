@@ -337,7 +337,7 @@ Deno.serve(async(req)=>{
         const old:any=byId.get(String(f.id));
         if(!old){
           const {recrutamento:_ignore,cadastradoEm:_date,...newRecord}=f;
-          return {...newRecord,cadastradoEm:now,pessoal:f.pessoal||{},bancos:f.bancos||[],documentos:f.documentos||[],projetos:f.projetos||[]};
+          return {...newRecord,salarioIndividual:has(ctx.actions,'rh.visualizar_salarios')?newRecord.salarioIndividual:undefined,cadastradoEm:now,pessoal:f.pessoal||{},bancos:f.bancos||[],documentos:f.documentos||[],projetos:f.projetos||[]};
         }
         const n={...old};safe.forEach(k=>{if(k in f)n[k]=f[k];});return n;
       });
