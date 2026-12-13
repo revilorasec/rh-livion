@@ -150,3 +150,33 @@
   html[data-livion-theme=dark] body :is(.ferias-a-confirmar,.salary-warning,.badge.warn) {background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important}
   html[data-livion-theme=dark] body :is(.ferias-anexo-excluir,.badge.bad,button.danger) {background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important}
 }
+
+@media screen {
+  html[data-livion-app] :is(button,summary,[role=button]) {touch-action:manipulation}
+  html[data-livion-app=freight] #filters .filter-more {display:none}
+  html[data-livion-app=hr] #peopleResults :is(.pcard,.lrow) {content-visibility:auto;contain-intrinsic-block-size:auto 88px}
+  html[data-livion-app=hr] .search input {min-width:0;width:100%}
+  html[data-livion-app] :is(button,input,summary,select,textarea):focus-visible {outline:2px solid var(--lv-focus);outline-offset:2px}
+}
+@media screen and (max-width:760px) {
+  html[data-livion-app] {scroll-padding-block:66px calc(90px + env(safe-area-inset-bottom))}
+  html[data-livion-app] body :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea) {font-size:16px;min-height:44px}
+  html[data-livion-app] body :is(.btn,.chip,.tabs button,.bnav button,.viewtog button,.employee-action,.pager button) {min-height:44px}
+  html[data-livion-app=hr] .bnav {padding-bottom:env(safe-area-inset-bottom)}
+  html[data-livion-app=hr] #main {padding-bottom:calc(130px + env(safe-area-inset-bottom));max-width:100%;min-width:0}
+  html[data-livion-app=hr] #peopleResults .lrow {flex-wrap:wrap;gap:8px}
+  html[data-livion-app=hr] #peopleResults .lrow b {flex:1 1 65%!important;white-space:normal!important;overflow-wrap:anywhere}
+  html[data-livion-app=hr] #peopleResults .lrow span {max-width:100%;overflow-wrap:anywhere;white-space:normal!important}
+  html[data-livion-app=hr] .selrow select {min-width:0;max-width:100%;flex:1 1 140px}
+  html[data-livion-app=hr] :is(.search,.tabs,.chips,.viewtog) {min-width:0;max-width:100%}
+  html[data-livion-app=freight] #filters {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+  html[data-livion-app=freight] #filters .filter-more {display:block;min-height:44px;text-align:left}
+  html[data-livion-app=freight] #filters .filter-more:after {content:'＋';float:right}
+  html[data-livion-app=freight] #filters.expanded .filter-more:after {content:'−'}
+  html[data-livion-app=freight] #filters:not(.expanded) label:not(.filter-search) {display:none}
+  html[data-livion-app=freight] #filters .filter-actions {display:flex;gap:8px}
+  html[data-livion-app=freight] #filters .filter-actions button {flex:1 1 auto}
+  html[data-livion-app=freight] :is(.wizard-card,.proposal,.freight-summary,.filter-search) {min-width:0;overflow-wrap:anywhere}
+  html[data-livion-app=freight] .sticky-actions {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+  html[data-livion-app=freight] #modal {max-height:94dvh;overscroll-behavior:contain}
+}
