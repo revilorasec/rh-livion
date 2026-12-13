@@ -1,0 +1,130 @@
+/* Livion: Comércio #194682 / #FCD500, assinatura #29ABE2 / #F7A927, Software #03030A. */
+@media screen {
+  html[data-livion-app] {
+    --lv-accent:#194682; --lv-cyan:#29abe2; --lv-yellow:#fcd500; --lv-amber:#f7a927;
+    --lv-page:#f6f8fa; --lv-panel:#fff; --lv-layer:#f1f5fa; --lv-ink:#182c42;
+    --lv-secondary:#50677e; --lv-line:#dce4eb; --lv-focus:#376998;
+    --lv-action:#eaf0f6; --lv-action-ink:#345374; --lv-action-line:#ccd9e5;
+    --lv-action-over:#e2ebf4; --lv-sub:#fcf9ed; --lv-sub-ink:#615634; --lv-sub-line:#e8e2ca;
+    --lv-bad:#98434a; --lv-bad-bg:#fcf3f4; --lv-good:#286046; --lv-good-bg:#e8f4ee;
+    --lv-neutral:#fafbfd;
+  }
+  html[data-livion-theme="dark"] {
+    color-scheme:dark;
+    --lv-page:#0c1220; --lv-panel:#151f30; --lv-layer:#202e43; --lv-ink:#edf2fa;
+    --lv-secondary:#b4c4d8; --lv-line:#33465e; --lv-accent:#add1ff; --lv-focus:#69c8ef;
+    --lv-action:#243d59; --lv-action-ink:#d6e9ff; --lv-action-line:#426182;
+    --lv-action-over:#2e4c6c; --lv-sub:#393322; --lv-sub-ink:#f8e6a7; --lv-sub-line:#615639;
+    --lv-bad:#ffc0c4; --lv-bad-bg:#482932; --lv-good:#a3e5c5; --lv-good-bg:#173c33;
+    --lv-neutral:#1c293c;
+  }
+  html[data-livion-app] button[data-livion-toggle] {
+    display:inline-flex!important; align-items:center; justify-content:center; gap:8px;
+    background:var(--lv-neutral)!important; color:var(--lv-action-ink)!important;
+    border:1px solid var(--lv-action-line)!important; border-radius:11px; box-shadow:none!important;
+    min-width:44px; width:auto; height:44px; padding:0 11px; margin:0; flex:none;
+    cursor:pointer; font:600 14px/1.2 system-ui,sans-serif; touch-action:manipulation;
+  }
+  html[data-livion-app] button[data-livion-toggle]:hover {background:var(--lv-action-over)!important}
+  html[data-livion-theme="dark"] button[data-livion-toggle] svg {color:#f7d55a}
+  html[data-livion-app] button[data-livion-toggle] svg {display:block; flex:none; width:20px;height:20px}
+  html[data-livion-app] button[data-livion-toggle]:focus-visible {outline:3px solid var(--lv-focus);outline-offset:2px}
+  html[data-livion-app] button[data-livion-toggle][hidden],button[data-livion-toggle] span {display:none!important}
+  @media(min-width:1080px) {
+  }
+@media print {button[data-livion-toggle]{display:none!important}}
+/* Semantic controls for internal apps. Client apps keep their own accents. */
+@media screen {
+  html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
+  :is(.btn,.primary,button.secondary,.button,.portal-link,#reportButton,#upload,#exportDownload,[data-generate],[data-send],[data-download],.collection-tabs button[aria-selected=true],.tabs button.active,.tab.active,.nav button.active,.wizard-progress button.active,.steps button.active,.snav button.on,.tabs button.on,.viewtog button.on,.chip.on,.fab) {
+    background:var(--lv-neutral)!important; border-color:var(--lv-line)!important; color:var(--lv-action-ink)!important;
+    background-image:none!important; box-shadow:none!important; text-shadow:none!important; filter:none!important; transform:none!important;
+  }
+  html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
+  :is(.btn.primary,.btn.good,.primary,#reportButton,#upload,[data-generate],.collection-tabs button[aria-selected=true],.tabs button.active,.tab.active,.nav button.active,.snav button.on,.tabs button.on,.viewtog button.on,.chip.on,.fab) {
+    background:var(--lv-action)!important; color:var(--lv-action-ink)!important; border-color:var(--lv-action-line)!important;
+  }
+  html[data-livion-app]:is([data-livion-app="hours"],[data-livion-app="shipping"]) button:not(.secondary,.danger,.outline,[aria-selected=false],[data-livion-toggle]),
+  html[data-livion-app="fiscal"] .btn:not(.btn-claro,.btn-perigo,.btn-vermelho,.btn-destaque),
+  html[data-livion-app="hr"] .btn:not(.ghost,.danger,.sec),
+  html[data-livion-app="performance"] .btn:not(.alt) {
+    background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;box-shadow:none!important
+  }
+  html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
+  :is(.btn.install,.btn.secondary,.btn.sec,.btn.warn,#installBtn:not(.primary),[data-send],[data-download],.wizard-progress button.active,.steps button.active,.btn-destaque) {
+    background:var(--lv-sub)!important; border-color:var(--lv-sub-line)!important; color:var(--lv-sub-ink)!important;
+  }
+  html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
+  :is(.btn.bad,.btn.danger,button.danger,.btn-perigo,.btn-vermelho) {
+    background:var(--lv-bad-bg)!important; color:var(--lv-bad)!important; border-color:var(--lv-bad)!important;
+  }
+  html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
+  :is(.btn,button.primary,button.secondary):not(:disabled):is(:hover,:active) {
+    background:color-mix(in srgb,currentColor 6%,var(--lv-neutral))!important;
+  }
+  html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
+  :is(.btn,button.primary,button.secondary):disabled {
+    background:var(--lv-layer)!important; color:var(--lv-secondary)!important; border-color:var(--lv-line)!important; opacity:.72;
+  }
+  html[data-livion-theme="dark"],html[data-livion-theme="dark"] body {
+    --bg:var(--lv-page);--text:var(--lv-ink);--ink:var(--lv-ink);--card:var(--lv-panel);--surface:var(--lv-panel);
+    --line:var(--lv-line);--border:var(--lv-line);--soft:var(--lv-layer);--mut:var(--lv-secondary);--muted:var(--lv-secondary);
+    --navy:var(--lv-accent);--blue:#9ecaff;--pri:var(--lv-action-ink);--nav:var(--lv-accent);--nav2:var(--lv-layer);
+    --shadow:none;--ok:var(--lv-good);--green:var(--lv-good);--warn:#f0d593;--amber:#ffcd74;--bad:var(--lv-bad);--danger:var(--lv-bad);
+    --livion-text:var(--lv-ink);--livion-brand:var(--lv-accent);--livion-muted:var(--lv-secondary);--livion-line:var(--lv-line);
+    --livion-bg:var(--lv-page);--livion-active:var(--lv-action);
+    background:var(--lv-page)!important; color:var(--lv-ink)!important;
+  }
+  html[data-livion-theme="dark"] body :is(
+    header,.top,.topbar,.card,.tile,.metric,.kpi,.panel,.dialog,dialog,.modal,.drawer,.sidebar,.side,.actions-bar,.toolbar,.table-wrap,
+    .section,.empty,.loading,.loader-box,.gate,.user-card,.person-card,.rowcard,.catalog-manager,.catalog-list,.catalog-form,.catalog-row,.catalog-card,
+    .modal-actions,.filters,.app-search,.period-bar,.login-caixa,.summary-card,.stat,.kpi-card,.stat-card,.sticky-actions,.form-card,
+    .supplier,.supplier-dropdown,.supplier-select-button,.order-card,.request-card,.order-group,.order-dispatch-card,.quote-mode-option,.line-item,
+    .executive-kpi,.mini,.box,.list-item,.summary-item,.wizard,.step,.bnav,.mtop,.pcard,.lrow,.search,.viewtog,.ferias-anexos,.quote-card,.proposal,.quote-import-bar,.photo-capture,
+    .v3-group,.v3-group-head,.v3-app-head,.v3-user,.v3-profile-card,.check,.v3-profile-editor,.v3-app,.v3-perms,.v3-perm,.v3-app-card,
+    .tab,.app-card,.accounting-controls,.document-link,.dropdown,.popover,.photo-picker,.list-card,.filter-bar,.suggestions,.suggestion,.table-container,.mobile-cards tr,
+    table,tbody,td,fieldset,details,textarea,select,input:not([type=checkbox],[type=radio],[type=range],[type=color])
+  ) {
+    background-color:var(--lv-panel)!important; color:var(--lv-ink)!important;
+    border-color:var(--lv-line)!important; box-shadow:none!important;
+  }
+  html[data-livion-theme="dark"] body :is(
+    th,thead,.app-group-tab:hover,.v3-group-head:hover,.v3-app-head:hover,.sidebar button:hover,.period-bar input,
+    .form-section-title,.history-note,.note,.scanbox,.help-box,.payment-note,.preview,.metric-detail,.mini-card,.chip,.pill,
+    .v3-security-note,.trust-device,.catalog-tabs,.app-card .icon,.workspace-app-icon,.staff-item,.item-card,.notice,.hint-box,.banner,
+    .summary,.tabs button:not(.active,.on),.steps button,.wizard-progress button,.steps span,.person-initial,.quote-mode,.badge,.tag,.status,
+    .history-search,.accounting-note,.selected,.supplier-option:hover,.selection,.app-card:hover,.form-section,.info-box,.alert
+  ) {background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme="dark"] body :is(
+    h1,h2,h3,h4,.title,.num,.n,.big,.value,.name,.person-title,.card-title,.section-title,.metric-value,.total,.amount,.kpi-value,
+    .section-heading,.rowcard b,.field label,.field > span,.field > b,legend,summary,.sidebar button,.nav button,.tabs button,
+    th button,.app-group-tab,.menu a,.menu-secao-titulo,.app-card-version,.workspace-version,.release-version
+  ) {color:var(--lv-ink)!important}
+  html[data-livion-theme="dark"] body :is(small,.muted,.mut,.sub,.subtitle,.help,.hint,.desc,.description,.kicker,.metric-count,.section-sub,.meta,.subtle,.side-note,.eyebrow,.label,.hero p,.top p,.topo p,.quote-import-bar p,.field>small,.app-directory-top p,.auth-card p,.card p,.accounting-note p,.v3-profile-summary) {color:var(--lv-secondary)!important}
+  html[data-livion-theme="dark"] body :is(a:not(.btn),.link,.active,.change-period,.icon-btn,.iconbtn) {color:var(--lv-accent)}
+  html[data-livion-theme="dark"] body :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range],[type=color]) {border-color:#526882!important}
+  html[data-livion-theme="dark"] ::placeholder {color:#a5b5ca;opacity:1}
+  html[data-livion-theme="dark"] body :is(tr:hover td,.rowcard:hover,.app-group-tab.active,.sidebar button.active,.catalog-tab.active,.person-card.is-active,.workspace-app.active,.workspace-mobile-switcher select,.person-card.is-own) {
+    background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;
+  }
+  html[data-livion-theme="dark"] body :is(.badge.green,.badge.ok,.tag.green,.success,.ok,.upload.ok,.alerta-ok,.estado-emissao.ativo) {background:var(--lv-good-bg)!important;color:var(--lv-good)!important}
+  html[data-livion-theme="dark"] body :is(.badge.amber,.tag.warn,.badge.warn,.warning,.draft,.alerta-atencao) {background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important}
+  html[data-livion-theme="dark"] body :is(.badge.red,.badge.bad,.tag.red,.error,.msg,.alerta-erro,.sessao-aviso.erro) {background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important}
+  html[data-livion-theme="dark"] body :is(.modal-bg,.modal-fundo,.overlay,.backdrop) {background-color:rgb(0 4 12 / .7)!important}
+  html[data-livion-theme="dark"] :focus-visible {outline-color:var(--lv-focus)!important}
+  html[data-livion-theme="dark"] body :is([style*="background:#fff;" i],[style*="background: #fff;" i],[style*="background:white;" i],[style*="background:#f8fafc" i],[style*="background:#f4f7fb" i]) {background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme="dark"] body :is([style*="color:#172033" i],[style*="color:#0b1733" i],[style*="color:#173b70" i],[style*="color:#123f78" i]) {color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=hr] body {--brand:var(--lv-accent);--brand-dark:var(--lv-panel);--brand-soft:var(--lv-action);--info:var(--lv-accent);--info-soft:var(--lv-action);--cyan-soft:var(--lv-action);--gold-soft:var(--lv-sub);--gray-soft:var(--lv-layer);--bad-soft:var(--lv-bad-bg);--ok-soft:var(--lv-good-bg);--warn-soft:var(--lv-sub)}
+  html[data-livion-theme=dark][data-livion-app=hr] :is(.sidebar,.snav,.bnav,.fld input,.fld select,.fld textarea,.modal .acts,.portal-return,.tabs) {background:var(--lv-panel)!important;color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=freight] :is(aside,nav button,.panel-head,.quote-row,.proposal-card,.steps,.wizard-progress,.stepper,.gate,.toolbar) {background:var(--lv-panel);color:var(--lv-ink)}
+}
+@media screen {
+  html[data-livion-app=hr] body > [data-livion-toggle] {position:fixed;top:12px;right:176px;z-index:88}
+  html[data-livion-app=freight] header{flex-wrap:wrap}
+  html[data-livion-app=freight] body :is(.secondary,.ghost,.wizard-progress button.active,.steps button.active) {background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important;border-color:var(--lv-sub-line)!important}
+  html[data-livion-theme=dark][data-livion-app=freight] body :is(.quote,.recent-request,.topline,.quote-item,.box,.form-section,.draft-box,.address,.timeline,.details,.drawer,.file-item,.item,.switch,.proposal-row,.wizard-bar,.summary-card,.toolbar,.modal-actions,.table-wrap,.steps,.stepper,.portal-return,.gate,.empty,.actions,.freight-card,.stats,.notice,.alert,.request,.file,.formgrid,.summary-grid,.status-card,.steps span,.wizard-progress button,.step,.soft,.segmented,.quote-import-bar,.photo-capture,button:not(.primary,.secondary,.danger,.ghost,.active)){
+    color:var(--lv-ink)!important;background-color:var(--lv-panel)!important;border-color:var(--lv-line)!important
+  }
+  html[data-livion-theme=dark][data-livion-app=freight] body :is(.nav button.active,nav button.active,button.active) {background:var(--lv-action)!important;color:var(--lv-action-ink)!important}
+  @media (max-width:740px){html[data-livion-app=hr] body > [data-livion-toggle]{position:static;float:right;margin:10px 14px 0 0}}
+}
