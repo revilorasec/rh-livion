@@ -204,7 +204,7 @@ body.portal-embedded .gate .mark{display:none}
 
 .salary-modal{max-width:1000px!important}.salary-scroll{overflow-x:auto;margin:12px 0}.salary-table{width:100%;border-collapse:collapse;font-size:.86rem}.salary-table th,.salary-table td{text-align:right;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}.salary-table th:first-child,.salary-table td:first-child{text-align:left}.salary-table th{background:var(--bg)}.salary-table small{display:block;font-size:.75rem}.salary-complement{background:#fff5d6}.salary-person{display:block;margin-top:6px}.salary-warning{color:#a14d00;font-size:.75rem}.salary-modal select{max-width:180px;padding:8px;border:1px solid var(--line);border-radius:8px}
 </style>
-<script src="./livion-appearance.js?v=1" data-app="hr"></script><link rel="stylesheet" href="./livion-appearance.css?v=2"></head>
+<script src="./livion-appearance.js?v=1" data-app="hr"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"></head>
 <body>
 <button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><a class="portal-return" href="https://portal.livionsolutions.com.br/" aria-label="Voltar ao Portal Livion">← Voltar ao Portal</a>
 <div id="gate" class="gate"><div class="card"><div class="mark">RH</div><h1>Recursos Humanos</h1><p>Livion Solutions · carregando…</p><div class="spin" style="margin:0 auto"></div></div></div>
@@ -703,7 +703,8 @@ function startApp(){
   render();
   void autoConnectFiles();
 }
-function go(v){ S.view=v; if(v!=="ficha") S.fichaId=null; render(); if(v==="library")void A.loadLibrary(); window.scrollTo(0,0); }
+let peopleOffset=0;
+function go(v){ const restore=v==="func"&&S.view==="ficha"; S.view=v; if(v!=="ficha") S.fichaId=null; render(); if(v==="library")void A.loadLibrary(); window.scrollTo(0,restore?peopleOffset:0); }
 function render(){
   const employeeOnly=!!PORTAL_DATA_META?.employeeOnly;
   const visibleNav = employeeOnly ? EMP_NAV : NAV.filter(n=>n.v!=="library"||canUseLibrary());
@@ -926,7 +927,7 @@ function vCandidate(f){
 }
 
 
-function vFunc(){
+function vFunc(resultsOnly=false){
   const chips = ["Ativo","Todos","Candidato","Demitido","Pediu Demissão"];
   const q = S.busca.toLowerCase();
   const isCand=S.filtro==="Candidato"&&candView();
@@ -943,10 +944,15 @@ function vFunc(){
   const rowHtml = f=>`<div class="lrow ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
       <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem">${esc(f.nome)}</b>
       <span style="color:var(--mut);font-size:.78rem;white-space:nowrap">${esc(f.cargo||"—")}</span>${sBadge(f.status)}${isCand?candBadges(f):""}</div>`;
+  const results=S.viewMode==="lista"
+    ? `<div class="grid" style="gap:8px">${list.map(rowHtml).join("") || `<div class="empty card">Ninguém encontrado</div>`}</div>`
+    : `<div class="plist">${list.map(cardHtml).join("") || `<div class="empty card">Ninguém encontrado</div>`}</div>`;
+  const count=list.length+' pessoa'+(list.length!==1?'s':'');
+  if(resultsOnly)return {results,count};
   return `
   <div class="h1">${isCand?"Candidatos":"Funcionários"}</div>
-  <div class="sub">${list.length} pessoa${list.length!==1?"s":""}</div>
-  <div class="search">${ICONS.search}<input placeholder="Buscar por nome, cargo, empresa…" value="${esc(S.busca)}" oninput="A.buscar(this.value)"></div>
+  <div id="peopleCount" role="status" class="sub">${count}</div>
+  <div class="search">${ICONS.search}<input type="search" autocomplete="off" aria-label="Pesquisar funcionário ou candidato" placeholder="Buscar por nome, cargo, empresa…" value="${esc(S.busca)}" oninput="A.buscar(this.value)"></div>
   <div class="chips">${chips.map(c=>`<button class="chip ${S.filtro===c?"on":""}" onclick="A.filtrar('${c}')">${c==="Todos"||c==="Pediu Demissão"?c:c+"s"}</button>`).join("")}</div>
   <div class="selrow">
     <select aria-label="Ordem dos cadastros" onchange="A.ordenarCadastros(this.value)">${[["nome","Ordem: A–Z"],["recente","Mais recentes primeiro"],["antigo","Mais antigos primeiro"]].map(([v,l])=>`<option value="${v}" ${S.ordCadastros===v?"selected":""}>${l}</option>`).join("")}</select>
@@ -955,9 +961,7 @@ function vFunc(){
     <select onchange="A.fProj(this.value)"><option value="">Projeto: todos</option>${DB.projetos.map(p=>`<option ${S.fProj===p.id?"selected":""} value="${p.id}">${esc(p.nome)}</option>`).join("")}</select>
     <div class="viewtog"><button class="${S.viewMode!=="lista"?"on":""}" onclick="A.viewMode('cards')">⊞ Cartões</button><button class="${S.viewMode==="lista"?"on":""}" onclick="A.viewMode('lista')">☰ Lista</button></div>
   </div>
-  ${S.viewMode==="lista"
-    ? `<div class="grid" style="gap:8px">${list.map(rowHtml).join("") || `<div class="empty card">Ninguém encontrado</div>`}</div>`
-    : `<div class="plist">${list.map(cardHtml).join("") || `<div class="empty card">Ninguém encontrado</div>`}</div>`}
+  <div id="peopleResults">${results}</div>
   <button class="fab" onclick="A.novoFunc()">${ICONS.plus} Novo</button>`;
 }
 
@@ -1394,7 +1398,7 @@ A.aniverAgenda = fid=>{
     toast("📅 Evento gerado — abra o arquivo para adicionar à sua agenda");
   }catch(e){ toast("❌ "+e.message); }
 };
-A.abrirFicha = (id, tab)=>{ S.fichaId=id; S.tab=tab||"pessoal"; S.view="ficha"; render(); window.scrollTo(0,0); };
+A.abrirFicha = (id, tab)=>{ if(S.view!=="ficha")peopleOffset=S.view==="func"?window.scrollY:0; S.fichaId=id; S.tab=tab||"pessoal"; S.view="ficha"; render(); window.scrollTo(0,0); };
 
 A.ordenarCadastros=v=>{S.ordCadastros=v;localStorage.setItem("rh_ord_cadastros",v);render();};
 A.candFiltro=v=>{S.candFiltro=v;render();};
@@ -1469,7 +1473,15 @@ function candShowDuplicate(matches,v){
 }
 
 
-A.buscar = v=>{ S.busca=v; const l=document.activeElement; render(); const inp=document.querySelector(".search input"); if(inp){inp.focus(); inp.setSelectionRange(inp.value.length,inp.value.length);} };
+A.buscar = v=>{
+  S.busca=v;
+  const container=document.getElementById("peopleResults");
+  if(!container || S.view!=="func" || PORTAL_DATA_META?.employeeOnly)return;
+  const next=vFunc(true);
+  container.innerHTML=next.results;
+  document.getElementById("peopleCount").textContent=next.count;
+  hydrateAvatars();
+};
 A.filtrar = c=>{ S.filtro=c; S.busca=""; S.candFiltro="todos"; render(); };
 A.toggleProj = id=>{ S.projOpen = S.projOpen===id?null:id; render(); };
 A.toggleCargo = key=>{ const n = decodeURIComponent(key); S.cargoOpen = S.cargoOpen===n?null:n; render(); };
