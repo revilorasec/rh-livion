@@ -128,3 +128,25 @@
   html[data-livion-theme=dark][data-livion-app=freight] body :is(.nav button.active,nav button.active,button.active) {background:var(--lv-action)!important;color:var(--lv-action-ink)!important}
   @media (max-width:740px){html[data-livion-app=hr] body > [data-livion-toggle]{position:static;float:right;margin:10px 14px 0 0}}
 }
+
+@media screen {
+  html[data-livion-theme=dark][data-livion-app=freight] body :is(
+    .freight-summary,.photo-slot,.wizard-progress,.wizard-card,.wizard-card summary>span,.lookup-result,.destination-card,
+    .review-box,.proposal.chosen,.recent-request:hover,.nav-catalogs[open] summary,.kpi.metric-total,.badge.blue,.badge.neutral
+  ),
+  html[data-livion-theme=dark][data-livion-app=hr] body :is(
+    .quick .q,.employee-scope,.employee-action,.document-group>summary,.observation-panel,.salary-complement,
+    .ferias-status-alert,.ferias-anexos,#busy,.viewtog,.mtop .mark,.sidebar .logo .mark
+  ) {
+    background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=freight] body :is(label,.brand small,.user small,.quote-import-bar p),
+  html[data-livion-theme=dark][data-livion-app=hr] body :is(.sidebar .foot,.sidebar .foot button,.sidebar .logo small) {color:var(--lv-secondary)!important}
+  html[data-livion-theme=dark][data-livion-app=hr] body :is(.employee-action:hover,.snav button:hover,.employee-scope,.employee-action:focus-visible),
+  html[data-livion-theme=dark][data-livion-app=freight] body :is(.wizard-progress button.active,.wizard-progress button:hover,.lookup-result:hover,.proposal.chosen) {
+    background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;
+  }
+  html[data-livion-theme=dark] body :is(.ferias-confirmada,.badge.ok) {background:var(--lv-good-bg)!important;color:var(--lv-good)!important}
+  html[data-livion-theme=dark] body :is(.ferias-a-confirmar,.salary-warning,.badge.warn) {background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important}
+  html[data-livion-theme=dark] body :is(.ferias-anexo-excluir,.badge.bad,button.danger) {background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important}
+}
