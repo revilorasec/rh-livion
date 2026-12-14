@@ -335,18 +335,50 @@ function showFatal(msg, extra){
 }
 const RH_API="https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/rh-api";
 let PORTAL_SESSION=null, PORTAL_BOOTSTRAP_PENDING=false, PORTAL_DATA_META=null;
-function rhApi(path,opt={}){
-  if(!PORTAL_SESSION?.token) throw new Error("Sessão do Portal indisponível");
-  const headers={Authorization:"Bearer "+PORTAL_SESSION.token,...(opt.headers||{})};
-  if(opt.body!=null&&!(opt.body instanceof FormData)&&!headers["Content-Type"])headers["Content-Type"]="application/json";
-  return fetch(RH_API+path,{...opt,headers,cache:"no-store"}).then(async r=>{const b=await r.json().catch(()=>({}));if(!r.ok)throw new Error(b.error||("HTTP "+r.status));return b;});
+let rhChannel=null,rhRefreshing=null;
+const rhExpired='Sua sessão expirou. Entre novamente no Portal Livion e abra o RH.';
+function renewRhSession(){
+  if(!rhChannel)return Promise.reject(new Error(rhExpired));
+  if(rhRefreshing)return rhRefreshing;
+  const requestId=crypto.randomUUID();
+  rhRefreshing=new Promise((resolve,reject)=>{
+    const finish=token=>{
+      clearTimeout(timer);
+      rhChannel.onmessage=null;
+      if(!token){reject(new Error(rhExpired));return}
+      PORTAL_SESSION.token=token;
+      resolve();
+    };
+    const timer=setTimeout(()=>finish(null),25000);
+    rhChannel.onmessage=e=>{if(e.data?.requestId===requestId)finish(e.data.token)};
+    rhChannel.postMessage({type:'RH_REFRESH',requestId});
+  }).finally(()=>{rhRefreshing=null});
+  return rhRefreshing;
+}
+async function rhApi(path,opt={}){
+  if(!PORTAL_SESSION?.token)throw new Error(rhExpired);
+  const original=PORTAL_SESSION.token;
+  const send=()=>{
+    const headers={Authorization:"Bearer "+PORTAL_SESSION.token,...(opt.headers||{})};
+    if(opt.body!=null&&!(opt.body instanceof FormData)&&!headers["Content-Type"])headers["Content-Type"]="application/json";
+    return fetch(RH_API+path,{...opt,headers,cache:"no-store"});
+  };
+  let r=await send();
+  if(r.status===401&&(opt.method||'GET').toUpperCase()==='GET'){
+    if(PORTAL_SESSION.token===original)await renewRhSession();
+    r=await send();
+  }
+  if(r.status===401)throw new Error(rhExpired);
+  const b=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(b.error||("HTTP "+r.status));
+  return b;
 }
 async function uploadVacationAttachment(file,vacationId,period){const body=new FormData();body.append("file",file,file.name);body.append("vacationId",vacationId);body.append("period",String(period));const result=await rhApi("/vacation-files",{method:"POST",body});return result.file;}
 async function uploadStaffFile(file,employeeId,category="curriculos"){const body=new FormData();body.append("file",file,file.name);body.append("employeeId",employeeId);body.append("category",category);const result=await rhApi("/staff-files",{method:"POST",body});return result.file;}
 async function uploadStaffCurriculum(file,employeeId){return uploadStaffFile(file,employeeId,"curriculos");}
 function waitPortalSession(ms=7000){
   if(PORTAL_SESSION) return Promise.resolve(PORTAL_SESSION);
-  return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(new Error("Sessão do Portal não recebida")),ms);const h=e=>{if(e.origin!=="https://portal.livionsolutions.com.br"&&e.origin!=="https://revilorasec.github.io")return;if(e.data?.type!=="PORTAL_SESSION"||!e.data?.token)return;clearTimeout(t);window.removeEventListener("message",h);PORTAL_SESSION=e.data;resolve(PORTAL_SESSION)};window.addEventListener("message",h);});
+  return new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(new Error("Sessão do Portal não recebida")),ms);const h=e=>{if(e.source!==window.parent)return;if(e.origin!=="https://portal.livionsolutions.com.br"&&e.origin!=="https://revilorasec.github.io")return;if(e.data?.type!=="PORTAL_SESSION"||!e.data?.token)return;clearTimeout(t);window.removeEventListener("message",h);rhChannel=e.ports?.[0]||null;PORTAL_SESSION=e.data;resolve(PORTAL_SESSION)};window.addEventListener("message",h);});
 }
 async function bootFromPortal(){
   gate(`<div class="card"><div class="mark">RH</div><h1>Recursos Humanos</h1><p>Validando sua permissão no Portal Livion…</p><div class="spin" style="margin:0 auto"></div></div>`);
@@ -1287,7 +1319,7 @@ function vCargos(){
 
 let LIBRARY=null,LIBRARY_SEARCH='',LIBRARY_ARCHIVED=false,LIBRARY_ERROR='';
 function canUseLibrary(){return !PORTAL_DATA_META?.employeeOnly&&!!(PORTAL_DATA_META?.permissions?.documents||PORTAL_DATA_META?.permissions?.edit);}
-function libraryRows(){if(!LIBRARY)return '';const search=LIBRARY_SEARCH.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const groups=LIBRARY.library.categorias.map(c=>{const docs=LIBRARY.library.documentos.filter(d=>d.categoriaId===c.id&&!!d.arquivado===LIBRARY_ARCHIVED&&[d.titulo,d.nome,d.descricao,c.nome].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(search)).sort((a,b)=>String(b.revisao||b.atualizadoEm||'').localeCompare(String(a.revisao||a.atualizadoEm||'')));return {c,docs};});return groups.filter(g=>!search||g.docs.length).map(({c,docs})=>`<details class="document-group" open><summary><span>${esc(c.nome)}</span><span class="badge b-info">${docs.length}</span></summary><div class="document-group-body">${docs.map(d=>`<div class="rowitem employee-doc"><div class="inf"><b>${esc(d.titulo)}</b><span>${esc(d.nome)}</span>${d.descricao?`<span>${esc(d.descricao)}</span>`:''}<span>${[d.versao?'Versão '+esc(d.versao):'',d.revisao?'Revisão '+fmtDate(d.revisao):''].filter(Boolean).join(' · ')}</span></div><div class="employee-doc-actions"><button class="btn sec sm" onclick="A.libraryOpen('${d.id}',false)">Abrir</button><button class="btn ghost sm" onclick="A.libraryOpen('${d.id}',true)">Baixar</button>${LIBRARY.edit?`<button class="btn ghost sm" onclick="A.libraryDocument('${d.id}')">Editar</button><button class="btn ghost sm" onclick="A.libraryArchive('${d.id}',${!d.arquivado})">${d.arquivado?'Restaurar':'Arquivar'}</button>`:''}</div></div>`).join('')||'<div class="empty">Nenhum documento nesta categoria.</div>'}</div></details>`).join('')||'<div class="empty">Nenhum documento encontrado.</div>';}
+function libraryRows(){if(!LIBRARY)return '';const search=LIBRARY_SEARCH.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();const groups=LIBRARY.library.categorias.map(c=>{const docs=LIBRARY.library.documentos.filter(d=>d.categoriaId===c.id&&!!d.arquivado===LIBRARY_ARCHIVED&&[d.titulo,d.nome,d.descricao,c.nome].join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(search)).sort((a,b)=>String(b.revisao||b.atualizadoEm||'').localeCompare(String(a.revisao||a.atualizadoEm||'')));return {c,docs};});return groups.filter(g=>!search||g.docs.length).map(({c,docs})=>`<details class="document-group" open><summary><span>${esc(c.nome)}</span><span class="badge b-info">${docs.length}</span></summary><div class="document-group-body">${docs.map(d=>`<div class="rowitem employee-doc"><div class="inf"><b>${esc(d.titulo)}</b><span>${esc(d.nome)}</span>${d.descricao?`<span>${esc(d.descricao)}</span>`:''}<span>${[d.versao?'Versão '+esc(d.versao):'',d.revisao?'Revisão '+fmtDate(d.revisao):''].filter(Boolean).join(' · ')}</span></div><div class="employee-doc-actions"><button class="btn sec sm" onclick="A.libraryOpen('${d.id}',false,this)">Abrir</button><button class="btn ghost sm" onclick="A.libraryOpen('${d.id}',true,this)">Baixar</button>${LIBRARY.edit?`<button class="btn ghost sm" onclick="A.libraryDocument('${d.id}')">Editar</button><button class="btn ghost sm" onclick="A.libraryArchive('${d.id}',${!d.arquivado})">${d.arquivado?'Restaurar':'Arquivar'}</button>`:''}</div></div>`).join('')||'<div class="empty">Nenhum documento nesta categoria.</div>'}</div></details>`).join('')||'<div class="empty">Nenhum documento encontrado.</div>';}
 function vLibrary(){if(!canUseLibrary())return '<div class="empty card">Biblioteca restrita à equipe autorizada do RH.</div>';return `<div class="h1">Biblioteca do RH</div><div class="sub">Modelos de contratação, normas, orientações e comunicados. Após preencher e colher as assinaturas, anexe o documento ao cadastro do funcionário.</div><div class="card"><div class="secttl"><h3>Documentos da empresa</h3><div class="acts"><button class="btn ghost sm" onclick="A.loadLibrary()">Atualizar</button>${LIBRARY?.edit?'<button class="btn sec sm" onclick="A.libraryCategories()">Categorias</button><button class="btn sm" onclick="A.libraryDocument()">Adicionar documento</button>':''}</div></div><div class="readonly-note">Acesso exclusivo do RH. Funcionários veem somente os anexos do próprio cadastro.</div>${LIBRARY_ERROR?`<div class="readonly-note">${esc(LIBRARY_ERROR)}</div>`:''}${LIBRARY?`<div class="fld" style="margin:16px 0"><label for="librarySearch">Buscar documento, arquivo ou categoria</label><input id="librarySearch" type="search" value="${esc(LIBRARY_SEARCH)}" oninput="A.filterLibrary(this.value)"></div><label class="chip"><input type="checkbox" ${LIBRARY_ARCHIVED?'checked':''} onchange="LIBRARY_ARCHIVED=this.checked;render()"> Mostrar arquivados</label><div id="libraryRows">${libraryRows()}</div>`:'<div class="empty">Carregando biblioteca…</div>'}</div>`;}
 
 
@@ -1367,7 +1399,59 @@ A.librarySave=async(path,body)=>{try{busy(true);const result=await rhApi(path,{m
 A.libraryDocument=(id='')=>{if(!LIBRARY?.edit)return;const d=LIBRARY.library.documentos.find(x=>x.id===id)||{};if(!LIBRARY.library.categorias.length){toast('Cadastre uma categoria primeiro.');A.libraryCategories();return;}openForm(id?'Editar documento':'Adicionar documento à biblioteca',[
 {k:'titulo',label:'Nome de exibição',req:true,full:1},{k:'categoriaId',label:'Categoria',type:'select',opts:LIBRARY.library.categorias.map(c=>[c.id,c.nome]),req:true,full:1},{k:'file',label:id?'Substituir anexo (opcional) — atual: '+d.nome:'Anexo (até 10 MB)',type:'file',accept:'.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp',req:!id,full:1},{k:'descricao',label:'Descrição ou observação',type:'textarea'},{k:'versao',label:'Versão',ph:'Ex.: 1.0'},{k:'revisao',label:'Data de revisão',type:'date'}],d,async values=>{const body=new FormData();body.append('revision',LIBRARY.revision);body.append('id',id);for(const [key,value] of Object.entries(values))if(value!==null&&value!==undefined)body.append(key,value);return A.librarySave('/library/documents',body);});};
 A.libraryArchive=async(id,archive)=>{if(!LIBRARY?.edit)return;if(await A.librarySave('/library/documents',{id,revision:LIBRARY.revision,action:archive?'archive':'restore'}))render();};
-A.libraryOpen=async(id,download)=>{const popup=window.open('about:blank','_blank');try{const j=await rhApi('/library/files?id='+encodeURIComponent(id)+(download?'&download=1':''));if(popup){popup.opener=null;popup.location=j.url;}else location.href=j.url;}catch(e){popup?.close();toast('❌ '+e.message);}};
+function saveLibraryFile(src,name){
+  const link=document.createElement('a');
+  link.href=src;
+  link.download=name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+async function libraryFile(item,download){
+  const j=await rhApi('/library/files?id='+encodeURIComponent(item.id)+(download?'&download=1':''));
+  const u=new URL(j.url);
+  const expected='/storage/v1/object/sign/rh-staff-files/'+item.arquivo;
+  const mismatch='O arquivo recebido não corresponde ao cadastro. Atualize a Biblioteca e tente novamente.';
+  if(!item.arquivo?.startsWith('biblioteca/'+item.id+'/')||u.origin!==new URL(RH_API).origin||decodeURIComponent(u.pathname)!==expected)throw new Error(mismatch);
+  const file=await fetch(u,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+  if(!file.ok)throw new Error('Não foi possível obter o arquivo. Atualize a Biblioteca e tente novamente.');
+  const blob=await file.blob();
+  if(!blob.size||blob.size!==Number(item.tamanho)||blob.type.split(';')[0]!==item.mime)throw new Error(mismatch);
+  if(item.mime==='application/pdf'&&await blob.slice(0,5).text()!=='%PDF-')throw new Error(mismatch);
+  return blob;
+}
+const libraryBusy=new Set();
+A.libraryOpen=async(id,download,button)=>{
+  if(libraryBusy.has(id))return;
+  const item=LIBRARY?.library.documentos.find(d=>d.id===id);
+  if(!item)return toast('Atualize a Biblioteca e tente novamente.');
+  libraryBusy.add(id);
+  const label=button.textContent;
+  button.disabled=true;button.textContent='Carregando…';
+  try{
+    const blob=await libraryFile(item,download);
+    const src=URL.createObjectURL(blob);
+    if(download||!['application/pdf','image/png','image/jpeg','image/webp'].includes(item.mime)){
+      saveLibraryFile(src,item.nome);
+      setTimeout(()=>URL.revokeObjectURL(src),60000);
+      return;
+    }
+    const view=document.createElement('dialog');
+    view.style.cssText='width:min(960px,96vw);max-width:96vw;padding:14px;border:0;border-radius:14px;background:var(--lv-panel,#fff);color:var(--lv-ink,#153c6c)';
+    view.setAttribute('aria-label',item.titulo);
+    view.innerHTML='<div class="acts" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><b style="flex:1;overflow-wrap:anywhere"></b><button class="btn sec sm">Baixar</button><button class="btn ghost sm">Fechar</button></div>';
+    view.querySelector('b').textContent=item.titulo;
+    const [save,close]=view.querySelectorAll('button');
+    save.onclick=()=>saveLibraryFile(src,item.nome);
+    close.onclick=()=>view.close();
+    const preview=document.createElement(item.mime==='application/pdf'?'iframe':'img');
+    preview.title=item.nome;preview.src=src;preview.style.cssText='width:100%;height:72dvh;object-fit:contain;border:0';
+    view.appendChild(preview);
+    view.onclose=()=>{view.remove();setTimeout(()=>URL.revokeObjectURL(src),60000)};
+    document.body.appendChild(view);view.showModal();
+  }catch(e){toast(e instanceof TypeError?'Não foi possível abrir o documento. Confira a conexão e tente novamente.':e.message)}
+  finally{libraryBusy.delete(id);button.disabled=false;button.textContent=label}
+};
 A.libraryCategory=(id='')=>{const c=LIBRARY?.library.categorias.find(x=>x.id===id)||{};openForm(id?'Renomear categoria':'Nova categoria',[{k:'nome',label:'Nome da categoria',req:true,full:1}],c,values=>A.librarySave('/library/categories',{id,nome:values.nome,revision:LIBRARY.revision}));};
 A.libraryCategories=()=>{if(!LIBRARY?.edit)return;const ov=document.createElement('div');ov.className='overlay';ov.innerHTML=`<div class="modal"><h3>Categorias da biblioteca</h3><p class="sub">Categorias com documentos, inclusive arquivados, só podem ser excluídas após mover os documentos.</p>${LIBRARY.library.categorias.map(c=>`<div class="rowitem"><div class="inf"><b>${esc(c.nome)}</b></div><button class="btn ghost sm" data-edit="${c.id}">Renomear</button><button class="btn ghost sm" data-delete="${c.id}">Excluir</button></div>`).join('')}<div class="acts"><button class="btn ghost" data-close>Fechar</button><button class="btn" data-new>Nova categoria</button></div></div>`;document.body.appendChild(ov);ov.querySelector('[data-close]').onclick=()=>ov.remove();ov.querySelector('[data-new]').onclick=()=>{ov.remove();A.libraryCategory();};ov.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>{ov.remove();A.libraryCategory(b.dataset.edit);});ov.querySelectorAll('[data-delete]').forEach(b=>b.onclick=async()=>{if(await A.librarySave('/library/categories',{id:b.dataset.delete,action:'delete',revision:LIBRARY.revision})){ov.remove();render();A.libraryCategories();}});};
 
