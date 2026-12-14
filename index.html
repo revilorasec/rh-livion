@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.23.0";
+const APP_VER = "1.23.1";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -361,7 +361,7 @@ async function rhApi(path,opt={}){
   const send=()=>{
     const headers={Authorization:"Bearer "+PORTAL_SESSION.token,...(opt.headers||{})};
     if(opt.body!=null&&!(opt.body instanceof FormData)&&!headers["Content-Type"])headers["Content-Type"]="application/json";
-    return fetch(RH_API+path,{...opt,headers,cache:"no-store"});
+    return fetch(RH_API+path,{...opt,headers,cache:"no-store",redirect:"error",referrerPolicy:"no-referrer"});
   };
   let r=await send();
   if(r.status===401&&(opt.method||'GET').toUpperCase()==='GET'){
@@ -369,6 +369,15 @@ async function rhApi(path,opt={}){
     r=await send();
   }
   if(r.status===401)throw new Error(rhExpired);
+  if(opt.privatePath&&r.ok){
+    const actual=r.headers.get('X-RH-File');
+    const type=r.headers.get('X-RH-Type');
+    if(actual!==encodeURIComponent(opt.privatePath)||!type||r.headers.get('Content-Type')?.split(';')[0]!=='application/octet-stream')
+      throw new Error('O arquivo recebido não corresponde ao cadastro.');
+    const blob=await r.blob();
+    if(!blob.size||blob.size>10*1024*1024)throw new Error('Tamanho de arquivo inválido.');
+    return blob.slice(0,blob.size,type);
+  }
   const b=await r.json().catch(()=>({}));
   if(!r.ok)throw new Error(b.error||("HTTP "+r.status));
   return b;
@@ -1406,30 +1415,17 @@ function saveLibraryFile(src,name){
   document.body.appendChild(link);
   link.click();
   link.remove();
+  toast("Arquivo conferido. Download solicitado ao navegador.");
 }
 async function libraryFile(item,download){
-  const j=await rhApi('/library/files?id='+encodeURIComponent(item.id)+(download?'&download=1':''));
-  const u=new URL(j.url);
-  const expected='/storage/v1/object/sign/rh-staff-files/'+item.arquivo;
   const mismatch='O arquivo recebido não corresponde ao cadastro. Atualize a Biblioteca e tente novamente.';
-  if(!item.arquivo?.startsWith('biblioteca/'+item.id+'/')||u.origin!==new URL(RH_API).origin||decodeURIComponent(u.pathname)!==expected)throw new Error(mismatch);
-  const file=await fetch(u,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
-  if(!file.ok)throw new Error('Não foi possível obter o arquivo. Atualize a Biblioteca e tente novamente.');
-  const blob=await file.blob();
+  if(!item.arquivo?.startsWith('biblioteca/'+item.id+'/'))throw new Error(mismatch);
+  const blob=await rhApi('/library/files?private=1&id='+encodeURIComponent(item.id),{privatePath:item.arquivo});
   if(!blob.size||blob.size!==Number(item.tamanho)||blob.type.split(';')[0]!==item.mime)throw new Error(mismatch);
   if(item.mime==='application/pdf'&&await blob.slice(0,5).text()!=='%PDF-')throw new Error(mismatch);
   return blob;
 }
-const libraryBusy=new Set();
-A.libraryOpen=async(id,download,button)=>{
-  if(libraryBusy.has(id))return;
-  const item=LIBRARY?.library.documentos.find(d=>d.id===id);
-  if(!item)return toast('Atualize a Biblioteca e tente novamente.');
-  libraryBusy.add(id);
-  const label=button.textContent;
-  button.disabled=true;button.textContent='Carregando…';
-  try{
-    const blob=await libraryFile(item,download);
+function showPrivateFile(blob,item,download){
     const src=URL.createObjectURL(blob);
     if(download||!['application/pdf','image/png','image/jpeg','image/webp'].includes(item.mime)){
       saveLibraryFile(src,item.nome);
@@ -1449,6 +1445,30 @@ A.libraryOpen=async(id,download,button)=>{
     view.appendChild(preview);
     view.onclose=()=>{view.remove();setTimeout(()=>URL.revokeObjectURL(src),60000)};
     document.body.appendChild(view);view.showModal();
+}
+async function staffPreview(path,vacation=false,download=false,employeeId=''){
+  if(employeeId&&path.split('/')[1]!==String(employeeId))throw new Error('O arquivo não corresponde ao funcionário.');
+  const blob=await rhApi((vacation?'/vacation-files':'/staff-files')+'?private=1&path='+encodeURIComponent(path),{privatePath:path});
+  const nome=path.split('/').pop().replace(/^[a-f0-9-]{36}_/i,'');
+  showPrivateFile(blob,{nome,titulo:nome,mime:blob.type},download);
+}
+async function openPrivate(path,vacation,download,employeeId){
+  busy(true);
+  try{await staffPreview(path,vacation,download,employeeId)}
+  catch(e){toast(e.message||'Arquivo indisponível.')}
+  finally{busy(false)}
+}
+const libraryBusy=new Set();
+A.libraryOpen=async(id,download,button)=>{
+  if(libraryBusy.has(id))return;
+  const item=LIBRARY?.library.documentos.find(d=>d.id===id);
+  if(!item)return toast('Atualize a Biblioteca e tente novamente.');
+  libraryBusy.add(id);
+  const label=button.textContent;
+  button.disabled=true;button.textContent='Carregando…';
+  try{
+    const blob=await libraryFile(item,download);
+    showPrivateFile(blob,item,download);
   }catch(e){toast(e instanceof TypeError?'Não foi possível abrir o documento. Confira a conexão e tente novamente.':e.message)}
   finally{libraryBusy.delete(id);button.disabled=false;button.textContent=label}
 };
@@ -1498,12 +1518,19 @@ async function saveCandidate(f,action,values={},quiet=false){
 }
 A.candAbrir=async id=>{
   const f=getF(id);if(!candView()||!candEligible(f)||!f.curriculo)return;
-  const arquivo=f.curriculo,popup=window.open("about:blank","_blank");
+  const arquivo=f.curriculo;
+  if(arquivo.startsWith('supabase:')){
+    busy(true);
+    try{await staffPreview(arquivo.slice(9),false,false,id);if(candEdit())await saveCandidate(f,'abrir-cv',{arquivo},true);}
+    catch(e){toast(e.message)}finally{busy(false)}
+    return;
+  }
+  const popup=window.open("about:blank","_blank");
   if(!popup){toast("Permita a abertura de uma nova aba para ver o currículo.");return;}
   popup.opener=null;
   try{
     busy(true);
-    const u=arquivo.startsWith("supabase:")?(await rhApi("/staff-files?path="+encodeURIComponent(arquivo.slice(9)))).url:await fileUrl(`Funcionarios/${f.pasta}/${arquivo}`);
+    const u=await fileUrl(`Funcionarios/${f.pasta}/${arquivo}`);
     if(!u||popup.closed)throw new Error("O currículo não pôde ser aberto.");
     popup.location=u;
     if(candEdit())await saveCandidate(f,"abrir-cv",{arquivo},true);
@@ -1684,16 +1711,25 @@ A.mudarLogo = ()=>{
   };
   inp.click();
 };
-A.abrirArq = async (fid, rel)=>{busy(true);try{if(String(rel||"").startsWith("supabase:")){const path=String(rel).slice(9),result=await rhApi("/staff-files?path="+encodeURIComponent(path));window.open(result.url,"_blank","noopener");return;}const f=getF(fid),u=await fileUrl(`Funcionarios/${f.pasta}/${rel}`);if(u)window.open(u,"_blank","noopener");}catch(e){toast("❌ "+(e.message||"Arquivo não encontrado"));}finally{busy(false);}};
-A.employeeOpenFile=async(encoded,download=false)=>{const popup=window.open("about:blank","_blank");try{busy(true);const path=decodeURIComponent(encoded),result=await rhApi("/staff-files?path="+encodeURIComponent(path)+(download?"&download=1":""));if(popup){popup.opener=null;popup.location=result.url;}else location.href=result.url;}catch(e){popup?.close();toast("❌ "+(e.message||"Arquivo não encontrado"));}finally{busy(false);}};
-A.employeeOpenVacation=async(encoded,download=false)=>{const popup=window.open("about:blank","_blank");try{busy(true);const path=decodeURIComponent(encoded),result=await rhApi("/vacation-files?path="+encodeURIComponent(path)+(download?"&download=1":""));if(popup){popup.opener=null;popup.location=result.url;}else location.href=result.url;}catch(e){popup?.close();toast("❌ "+(e.message||"Arquivo não encontrado"));}finally{busy(false);}};
+A.abrirArq = async (fid,rel)=>{
+  if(String(rel||'').startsWith('supabase:'))return openPrivate(rel.slice(9),false,false,fid);
+  busy(true);
+  try{
+    const f=getF(fid);
+    if(!f?.pasta||!rel)throw new Error('Arquivo indisponível.');
+    const u=await fileUrl('Funcionarios/'+f.pasta+'/'+rel);
+    if(u)window.open(u,'_blank','noopener,noreferrer');
+  }catch(e){toast(e.message||'Arquivo indisponível.')}finally{busy(false)}
+};
+A.employeeOpenFile=(encoded,download=false)=>openPrivate(decodeURIComponent(encoded),false,download,PORTAL_DATA_META?.employeeId);
+A.employeeOpenVacation=(encoded,download=false)=>openPrivate(decodeURIComponent(encoded),true,download);
 A.employeeUploadDocument=()=>openForm("Anexar documento",[
   {k:"tipo",label:"Tipo do documento",type:"select",opts:["Documento pessoal","Atestado","Certificado / Curso","Comprovante","Outro"],full:1},
   {k:"titulo",label:"Nome de exibição",req:1,full:1},
   {k:"_file",label:"Arquivo",type:"file",accept:".pdf,.doc,.docx,image/*",req:1,full:1},
   {k:"observacoes",label:"Observação (opcional)",type:"textarea"},
 ],{tipo:"Documento pessoal"},async v=>{const file=v._file;if(!file)return false;if(file.size>10*1024*1024){toast("O arquivo deve ter no máximo 10 MB");return false;}busy(true);try{const body=new FormData();body.append("file",file,file.name);body.append("tipo",v.tipo||"Documento enviado");body.append("titulo",v.titulo);body.append("observacoes",v.observacoes||"");await rhApi("/employee-files",{method:"POST",body});const j=await rhApi("/data");PORTAL_DATA_META={...PORTAL_DATA_META,...j};DB=j.data;rawSnapshot=JSON.stringify(DB);normalizeDB();toast("✅ Documento enviado ao RH");return true;}catch(e){toast("❌ "+(e.message||"Não foi possível enviar"));return false;}finally{busy(false);}});
-A.abrirAnexoFerias = async (rid,aid)=>{const r=(DB.ferias||[]).find(x=>x.id===rid),p=r?.opcoesFuncionario?.find(x=>x.anexos?.some(a=>a.id===aid)),a=p?.anexos?.find(x=>x.id===aid);if(!r||!a?.arquivo)return;if(a.storage==="supabase"){busy(true);try{const result=await rhApi("/vacation-files?path="+encodeURIComponent(a.arquivo));window.open(result.url,"_blank","noopener");}catch(e){toast("❌ "+(e.message||"Arquivo não encontrado"));}finally{busy(false);}return;}await A.abrirArq(r.funcionarioId,a.arquivo);};
+A.abrirAnexoFerias = async (rid,aid)=>{const r=(DB.ferias||[]).find(x=>x.id===rid),p=r?.opcoesFuncionario?.find(x=>x.anexos?.some(a=>a.id===aid)),a=p?.anexos?.find(x=>x.id===aid);if(!r||!a?.arquivo)return;if(a.storage==='supabase'){if(a.arquivo.split('/')[1]!==String(rid))return toast('O arquivo não corresponde às férias.');return openPrivate(a.arquivo,true,false)}await A.abrirArq(r.funcionarioId,a.arquivo);};
 A.excluirAnexoFerias = (ev,rid,aid)=>{
   ev?.preventDefault();ev?.stopPropagation();
   const r=(DB.ferias||[]).find(x=>x.id===rid),p=r?.opcoesFuncionario?.find(x=>x.anexos?.some(a=>a.id===aid)),idx=p?.anexos?.findIndex(a=>a.id===aid)??-1,a=idx>=0?p.anexos[idx]:null,f=r?getF(r.funcionarioId):null;
