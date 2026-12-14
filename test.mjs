@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.23.1"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.24.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -392,4 +392,29 @@ test('entrega autenticada não devolve links e não permite cache',async()=>{
    assert.equal(reply.headers.get('location'),null);
    assert.equal(await reply.text(),'%PDF-1.4');
  }
+});
+
+test('Admissão: corte, virada de ano, prazo inclusivo, extenso e permissões',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const scope={fmtDate:s=>s.slice(0,10).split('-').reverse().join('/'),salaryCanEdit:()=>true,canReadFiles:()=>true,PORTAL_DATA_META:{permissions:{sensitive:false}}};
+ vm.runInNewContext(html.slice(html.indexOf('function admDates('),html.indexOf('async function admLib(')),scope);
+ assert.equal(scope.admDates('2026-12-05').corte,'janeiro de 2027');
+ assert.equal(scope.admDates('2026-12-06').corte,'fevereiro de 2027');
+ assert.equal(scope.admDates('2026-12-28').mes,'dezembro de 2026');
+ assert.equal(scope.admDates('2028-02-01').fim,'16/03/2028');
+ assert.equal(scope.admDates('2027-01-01').final,'31/03/2027');
+ assert.throws(()=>scope.admDates('2027-02-29'));
+ assert.equal(scope.admWords(2284.28),'dois mil duzentos e oitenta e quatro reais e vinte e oito centavos');
+ assert.equal(scope.admAllowed(),false);
+});
+test('Contrato usa tabela vigente mesmo quando a referência individual difere',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const scope={salarioDe:()=>1200};
+ for(const fn of ['effectiveSalaryVersion','salaryLevels','admRate']){
+ const src=html.slice(html.indexOf('function '+fn+'('));
+ vm.runInNewContext(src.slice(0,src.indexOf('\nfunction ')),scope);
+ }
+ const table={cargo:'Teste',empresa:'RH',versoes:['2026-01-01','2027-01-01'].map((vigencia,i)=>({vigencia,novos:[{nivel:'0',salario:1500+i*100}]}))};
+ const rate=scope.admRate({tabelasSalariais:[table]},{cargo:'Teste',nivel:0},'2026-12-14','RH');
+ assert.equal(rate.amount,1500);assert.equal(rate.diverges,true);
 });

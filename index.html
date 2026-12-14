@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.23.1";
+const APP_VER = "1.24.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1204,6 +1204,7 @@ function vFicha(){
           ${f.perfilRh==="FUNCIONARIO"?`<span class="badge b-ok">Acesso individual · somente os próprios dados</span>`:`<span class="badge b-gray">Acesso individual desativado</span>`}</div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px">
+        ${admAllowed()?`<button class="btn sm" onclick="A.admission()">Gerar documentos de contratação</button>`:''}
         <button class="btn sec sm" onclick="A.editDados('${f.id}')">${ICONS.edit} Editar</button>
         <button class="btn danger sm" onclick="A.delFunc('${f.id}')">${ICONS.del} Excluir</button>
       </div>
@@ -1397,6 +1398,179 @@ function confirmar(msg, fn){
 }
 /* ---------------- ações ---------------- */
 const A = {};
+function admDates(date){
+ if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error('Confira a data de admissão.');
+ const d=new Date(date), month=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
+ const plus=n=>fmtDate(new Date(+d+n*86400000).toISOString());
+ return {data:fmtDate(date),mes:month.format(d),corte:month.format(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+(d.getUTCDate()<=5?1:2),1)),fim:plus(44),inicio:plus(45),final:plus(89)};
+}
+function admWords(value){
+ const cents=Math.round(value*100);
+ if(!Number.isSafeInteger(cents)||cents<=0||cents>=100000000)throw Error('Confira o salário do cargo e nível.');
+ const u='zero um dois três quatro cinco seis sete oito nove dez onze doze treze quatorze quinze dezesseis dezessete dezoito dezenove'.split(' ');
+ const group=n=>n<20?u[n]:n===100?'cem':n<100?('  vinte trinta quarenta cinquenta sessenta setenta oitenta noventa'.split(' ')[Math.floor(n/10)]+(n%10?' e '+u[n%10]:'')):(' cento duzentos trezentos quatrocentos quinhentos seiscentos setecentos oitocentos novecentos'.split(' ')[Math.floor(n/100)]+(n%100?' e '+group(n%100):''));
+ const n=Math.floor(cents/100),k=Math.floor(n/1000),r=n%1000,b=cents%100;
+ const reais=(k?(k===1?'mil':group(k)+' mil')+(r?(r<100||r%100===0?' e ':' '):''):'')+(r?group(r):'');
+ return [n?reais+(n===1?' real':' reais'):'',b?group(b)+(b===1?' centavo':' centavos'):''].filter(Boolean).join(' e ');
+}
+function admRate(db,f,date,empresa){
+ const match=x=>x.cargo===f.cargo||(electronicsEmployee(db,f)&&electronicsRole(x));
+ const table=(db.tabelasSalariais||[]).find(x=>match(x)&&x.empresa===empresa);
+ const version=effectiveSalaryVersion(table,date);
+ const rows=version?salaryLevels(table,date):(db.cargos||[]).filter(x=>match(x)&&(!x.empresa||x.empresa===empresa));
+ const choices=rows.filter(x=>String(x.nivel??'')===String(f.nivel??''));
+ const amount=choices.length===1?Number(choices[0].salario):0;
+ return {amount,unverified:!version,diverges:salarioDe(f)!=null&&Math.round(salarioDe(f)*100)!==Math.round(amount*100)};
+}
+function admPDF(PDF,model,values,keys){
+ const pdf=new PDF({unit:'pt',format:'a4',compress:true}), navy='#15375F',blue='#11679A';
+ let count=0;
+ const fill=t=>t.replace(/\{(\w+)\}/g,(_,k)=>{if(!values[k])throw Error('Preencha o campo '+k);return values[k]}).normalize('NFC').replace(/\u00a0/g,' ');
+ for(const key of keys){
+ const pages=model.pages[key];
+ pages.forEach(([title,...blocks],idx)=>{
+ if(count++)pdf.addPage();
+ const text=(t,x,y,size,bold=false,color=navy,align='left')=>pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(size).setTextColor(color).text(t,x,y,{align});
+ pdf.addImage(model.logo,'JPEG',38,19,41,46);
+ text(model.empresa,89,43,13,true);text('DEPARTAMENTO PESSOAL',555,43,9,true,blue,'right');
+ pdf.setDrawColor('#E6AC20').setLineWidth(1.4).line(40,72,555,72);
+ text(title,40,99,17,true);
+ function layout(size,draw){
+ let y=121;
+ function block(item){
+ if(item.exp){(values.tipo==='exp'?item.exp:item.ind).forEach(block);return}
+ if(item.sign){
+ y+=7;
+ if(draw){
+ text(model.local+', ____ / ____ / ________       Via entregue em ____ / ____ / ________',40,y,10);
+ pdf.setDrawColor('#7890A5').setLineWidth(.6).line(40,y+36,270,y+36).line(320,y+36,555,y+36);
+ text('Empregado(a)',40,y+49,9,true);text('Representante da empresa',320,y+49,9,true);
+ } y+=55;return}
+ if(Array.isArray(item)){
+ const w=515/item[0].length,fs=Math.min(size,10);
+ item.forEach((row,i)=>{
+ const cells=row.map(v=>pdf.setFont('helvetica',i?'normal':'bold').setFontSize(fs).splitTextToSize(v,w-12));
+ const height=Math.max(...cells.map(c=>c.length))*fs*1.2+6;
+ if(draw){pdf.setFillColor(i?i%2?'#EDF4FA':'#F8FAFC':navy).rect(40,y-fs,515,height,'F');
+ cells.forEach((lines,j)=>lines.forEach((v,l)=>text(v,46+j*w,y+2+l*fs*1.2,fs,!i,i?navy:'#ffffff')))}
+ y+=height;
+ });y+=6;return}
+ const bold=!!item.h,fs=bold?size+1:size;
+ if(bold)y+=3;
+ const lines=pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(fs).splitTextToSize(fill(item.h||item),510);
+ for(const line of lines){if(draw)text(line,40,y,fs,bold,bold?blue:navy);y+=fs*1.26}
+ y+=size*.43;
+ }
+ blocks.forEach(block);return y;
+ }
+ let size=11.5;
+ while(size>9&&layout(size,false)>800)size-=.25;
+ if(layout(size,false)>800)throw Error('Texto muito longo em '+title+'. Revise os campos para caber na página.');
+ layout(size,true);
+ pdf.setLineWidth(.5).setDrawColor('#BCD0DF').line(40,809,555,809);
+ text(model.cnpj+'   •   Modelo '+model.v+'   •   '+values.id,40,825,8);
+ text((idx+1)+' / '+pages.length,555,825,8,true,blue,'right');
+ });
+ }
+ return pdf;
+}
+function admAllowed(){return salaryCanEdit()&&canReadFiles()&&PORTAL_DATA_META.permissions.sensitive;}
+async function admLib(){
+ if(!window.jspdf?.jsPDF)await new Promise((ok,fail)=>{
+ const s=document.createElement('script');
+ s.src='./jspdf.4.2.1.min.js';s.integrity='sha384-qovJwSBbRDPP5cEjCp8S0UP66wrvnjaa60XMOGzTNanrThcrGfXfnZkvgY8N1KT3';
+ s.onload=ok;s.onerror=()=>fail(Error('Não foi possível carregar o gerador de PDF. Atualize a página.'));document.head.appendChild(s);
+ });
+ return window.jspdf.jsPDF;
+}
+A.admission=async()=>{
+ if(!admAllowed()||document.getElementById('admission-form'))return;
+ const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
+ try{
+ const model=(await rhApi('/library')).library.admissaoV1;
+ if(!model?.pages)throw Error('Modelo de contratação indisponível na biblioteca do RH.');
+ if(!admAllowed()||getF(S.fichaId)!==f||document.getElementById('admission-form'))return;
+ const companies=String(f.empresa||'').split(',').map(x=>x.trim()).filter(Boolean);
+ if(!companies.includes(model.empresa))throw Error('O modelo é exclusivo de '+model.empresa+'. Confira a empresa na ficha.');
+ if(!f.cargo||!f.nome)throw Error('Complete nome e cargo na ficha antes da emissão.');
+ const cargo=f.cargo+(String(f.nivel??'')?' · Nível '+f.nivel:'');
+ const ov=document.createElement('div');ov.className='overlay';
+ const field=(k,label,value='',type='text')=>'<div class="fld"><label for="adm-'+k+'">'+label+'</label>'+(type==='area'?'<textarea id="adm-'+k+'" name="'+k+'" required maxlength="550">'+esc(value)+'</textarea>':'<input required id="adm-'+k+'" name="'+k+'" type="'+type+'" maxlength="180" value="'+esc(value)+'">')+'</div>';
+ const check=(k,label,on)=>'<label style="display:flex;gap:8px;align-items:center;padding:6px"><input type="checkbox" name="'+k+'" '+(on?'checked':'')+'> '+label+'</label>';
+ ov.innerHTML=`<form id="admission-form" class="modal salary-modal"><h3>Gerar documentos de contratação</h3>
+ <p class="sub">${esc(f.nome)} · ${esc(f.id)} · ${esc(cargo)}</p>
+ <p><b>${esc(model.empresa)}</b> · CNPJ ${esc(model.cnpj)}</p>
+ ${companies.length>1?'<label><input type="checkbox" required> Confirmo a empregadora indicada acima para este vínculo.</label>':''}
+ <div style="display:flex;flex-wrap:wrap;margin:12px 0">${check('c','Contrato de trabalho',true)}${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}${check('p','Prorrogação avulsa',false)}</div>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
+ ${field('date','Admissão',f.dataAdmissao?.slice(0,10),'date')}
+ <div class="fld"><label for="adm-tipo">Modalidade</label><select name="tipo" id="adm-tipo"><option value="exp">Experiência de 45 dias · prorrogação opcional</option><option value="ind">Prazo indeterminado</option></select></div>
+ ${field('cpf','CPF',p.cpf)}${field('endereco','Endereço residencial',p.endereco)}${field('setor','Setor',f.departamento||f.setor)}
+ ${field('local','Local de trabalho',f.localTrabalho)}
+ ${field('atividades','Atividades principais',f.atividades,'area')}
+ ${field('jornada','Dias, horários, intervalo, total semanal, repouso, ponto e compensação',f.jornada,'area')}
+ ${field('extras','Adicionais, benefícios e instrumentos aplicáveis',f.adicionais,'area')}
+ ${field('canal','Canal para conferência','RH')}
+ ${field('vig','Vigência dos termos',f.dataAdmissao?.slice(0,10),'date')}</div>
+ <div class="readonly-note" style="margin:14px 0;white-space:pre-line" data-info></div>
+ <label data-warning><input type="checkbox" name="ack"> Conferi o salário da tabela para esta admissão.</label>
+ <p class="sub">Os complementos valem só para este PDF. Assinaturas e datas de entrega ficam em branco.</p>
+ <div class="acts"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn" type="submit">Baixar PDF</button></div><p role="alert"></p></form>`;
+ document.body.appendChild(ov);
+ const form=ov.querySelector('form'),e=form.elements,btn=form.querySelector('[type=submit]'),alert=form.querySelector('[role=alert]');
+ form.querySelector('[data-close]').onclick=()=>ov.remove();
+ const selected=()=>['c','a','s','r','p'].filter(k=>e[k].checked);
+ function refresh(){
+ const keys=selected(),contract=e.c.checked,extend=e.p.checked,benefits=e.a.checked||e.s.checked||e.r.checked;
+ for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,setor:contract||benefits,local:contract,atividades:contract,jornada:contract,extras:contract,canal:benefits,vig:benefits})){
+ e[k].disabled=!show;e[k].parentElement.style.display=show?'':'none';
+ }
+ btn.disabled=true;e.ack.checked=false;e.ack.required=false;e.ack.parentElement.hidden=true;
+ const info=form.querySelector('[data-info]');info.textContent='';alert.textContent='';
+ try{
+ if(!keys.length)throw Error('Selecione um documento.');
+ const d=admDates(e.date.value),notes=[];
+ if(contract){
+ const rate=admRate(DB,f,e.date.value,model.empresa);
+ if(!(rate.amount>0))throw Error('Confira o salário em Cargos e o nível do funcionário. Não há um valor único para este vínculo.');
+ notes.push('Salário-base da tabela: '+money(rate.amount)+' · '+admWords(rate.amount));
+ if(rate.unverified)notes.push('Sem histórico para esta data. A referência disponível é a tabela atual.');
+ if(rate.diverges)notes.push('A referência individual de '+money(salarioDe(f))+' difere da tabela.');
+ e.ack.required=rate.unverified||rate.diverges;e.ack.parentElement.hidden=!e.ack.required;
+ if(e.tipo.value==='exp')notes.push('Fim dos 45 dias: '+d.fim+'. A prorrogação exige acordo separado.');
+ }
+ if(extend)notes.push('Prorrogação de '+d.inicio+' até '+d.final+'. Assinar apenas mediante acordo antes de '+d.fim+'.');
+ if(e.a.checked||e.s.checked)notes.push('Primeira competência de '+[e.a.checked?'alimentação':'',e.s.checked?'SLA':''].filter(Boolean).join(' e ')+': '+d.corte);
+ if(e.r.checked)notes.push('Reparos e reparabilidade: '+d.mes);
+ info.textContent=notes.join('\n');btn.disabled=false;
+ }catch(err){alert.textContent=err.message}
+ }
+ for(const k of ['c','a','s','r','p','date','tipo'])e[k].onchange=()=>{
+ if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r'])e[x].checked=false;
+ if(['c','a','s','r'].includes(k)&&e[k].checked)e.p.checked=false;
+ if(k==='date')e.vig.value=e.date.value;
+ refresh();
+ };
+ refresh();
+ form.onsubmit=async ev=>{
+ ev.preventDefault();if(btn.disabled||!admAllowed())return;
+ btn.disabled=true;alert.textContent='';
+ try{
+ const v=Object.fromEntries([...new FormData(form)].map(([k,x])=>[k,x.trim()]));
+ for(const field of form.querySelectorAll('input[required]:enabled,textarea:enabled'))if(!field.value.trim())throw Error('Preencha '+field.labels[0].textContent);
+ if(v.cpf){const n=v.cpf.replace(/\D/g,'');if(n.length!==11||/^(\d)\1+$/.test(n)||![9,10].every(i=>[...n.slice(0,i)].reduce((a,b,j)=>a+Number(b)*(i+1-j),0)*10%11%10===Number(n[i])))throw Error('Confira o CPF antes de emitir.');v.cpf=n.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4')}
+ Object.assign(v,admDates(v.date),{id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
+ if(v.c){const rate=admRate(DB,f,v.date,model.empresa);v.salario=money(rate.amount);v.extenso=admWords(rate.amount)}
+ const keys=selected(),PDF=await admLib();
+ if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
+ const pdf=admPDF(PDF,model,v,keys);
+ pdf.save((keys.length===1?model.pages[keys[0]][0]:'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+v.date+'.pdf');
+ ov.remove();toast('PDF gerado.');
+ }catch(err){alert.textContent=err.message;btn.disabled=false}
+ };
+ }catch(err){toast(err.message)}
+};
+
 A.salaryReload=async()=>{const j=await rhApi('/data');DB=j.data;PORTAL_DATA_META=j;rawSnapshot=JSON.stringify(DB);normalizeDB();S.view='cargos';S.cargoOpen=electronicsTable()?.cargo||S.cargoOpen;render();};
 A.salaryInitialize=async()=>{if(!salaryCanEdit())return;try{const data=await rhApi('/salary-table');if(data.table){await A.salaryReload();return;}const operationId=crypto.randomUUID(),ov=document.createElement('div');ov.className='overlay';ov.innerHTML=`<div class="modal salary-modal"><h3>Implantar tabela — RH Comércio e Serviços</h3><p class="sub">Serão cadastrados exatamente os níveis 0 a 6. A tabela e todos os vínculos anteriores ficarão no histórico. Valores atualmente exibidos serão preservados como referência, sem alteração dos registros fora do enquadramento selecionado.</p><div class="salary-scroll"><table class="salary-table"><thead><tr><th>Nível</th><th>Salário-base inicial</th></tr></thead><tbody>${[1621,1950,2284.28,2621.67,2936.38,3250,3600].map((v,i)=>`<tr><td>${i}</td><td>${money(v)}</td></tr>`).join('')}</tbody></table></div><h4>Enquadrar colaboradores ativos</h4>${data.employees.filter(f=>f.status==='Ativo').map(f=>`<div class="rowitem"><div class="inf"><b>${esc(f.nome)}</b><span>Nível atual: ${esc(f.nivel??'—')} · Valor preservado: ${money(f.salario)}</span></div><select aria-label="Novo nível de ${esc(f.nome)}" data-salary-binding="${f.id}"><option value="">Manter cadastro</option>${[0,1,2,3,4,5,6].map(n=>`<option value="${n}">Nível ${n}</option>`).join('')}</select></div>`).join('')}<p class="readonly-note">Vigência inicial: ${fmtDate(data.today)}. Cadastros inativos e vínculos legados não serão modificados.</p><div class="acts"><button class="btn ghost" data-close>Cancelar</button><button class="btn" data-save>Confirmar implantação</button></div><div data-message role="status"></div></div>`;document.body.appendChild(ov);ov.querySelector('[data-close]').onclick=()=>ov.remove();let saving=false,done=false;const button=ov.querySelector('[data-save]');let submitted;button.onclick=async()=>{if(saving||done)return;const bindings=[...ov.querySelectorAll('[data-salary-binding]')].filter(e=>e.value!=='').map(e=>({id:e.dataset.salaryBinding,nivel:e.value}));if(!bindings.length){toast('Selecione os colaboradores a enquadrar.');return;}submitted=submitted||{action:'initialize',operationId,revision:data.revision,bindings};saving=true;button.disabled=true;ov.querySelectorAll('select').forEach(e=>e.disabled=true);try{await rhApi('/salary-table',{method:'POST',body:JSON.stringify(submitted)});done=true;button.textContent='Implantação concluída';ov.querySelector('[data-message]').textContent='Tabela inicial e histórico salvos.';await A.salaryReload();ov.remove();toast('✅ Tabela inicial implantada; valores anteriores preservados.');}catch(e){ov.querySelector('[data-message]').textContent=e.message;}finally{saving=false;if(!done)button.disabled=false;}};}catch(e){toast('❌ '+e.message);}};
 A.adjustSalary=async()=>{if(!salaryCanEdit())return;try{const data=await rhApi('/salary-table');if(!data.table)throw Error('Implante a tabela inicial.');const operationId=crypto.randomUUID(),ov=document.createElement('div');ov.className='overlay';ov.innerHTML=`<div class="modal salary-modal"><h3>Reajustar tabela salarial</h3><p class="sub">${esc(data.table.cargo)} · ${esc(data.table.empresa)}. A prévia sempre usa os valores vigentes carregados na abertura. Os salários individuais permanecem preservados.</p><div class="formgrid"><div class="fld"><label for="salary-percent">Percentual do dissídio (%)</label><input id="salary-percent" type="number" min="0" max="1000" step="any" placeholder="Ex.: 5"></div><div class="fld"><label for="salary-minimum">Novo salário mínimo ou piso (R$) — opcional</label><input id="salary-minimum" type="number" min="0.01" step="0.01" placeholder="Ex.: 1710,00"></div><div class="fld full"><label for="salary-effective">Data de vigência</label><input id="salary-effective" type="date" value="${data.today}" min="${data.table.versoes.at(-1).vigencia}"></div></div><p class="readonly-note">Com dissídio vazio ou zero, somente o nível 0 pode receber complemento do piso.</p><div id="salary-preview"></div><div class="acts"><button class="btn ghost" data-close>Cancelar</button><button class="btn" data-confirm disabled>Confirmar reajuste</button></div><div data-message role="status"></div></div>`;document.body.appendChild(ov);const q=s=>ov.querySelector(s),button=q('[data-confirm]');q('[data-close]').onclick=()=>ov.remove();let saving=false,done=false,preview,submitted;const recalc=()=>{if(saving||submitted)return;try{preview=salaryPreview(data.levels,q('#salary-percent').value,q('#salary-minimum').value);q('#salary-preview').innerHTML=salaryPreviewHTML(preview);button.disabled=!preview.changed||!q('#salary-effective').value||q('#salary-effective').value<data.table.versoes.at(-1).vigencia;q('[data-message]').textContent='';}catch(e){q('#salary-preview').textContent=e.message;button.disabled=true;}};ov.querySelectorAll('input').forEach(el=>el.addEventListener('input',recalc));recalc();button.onclick=async()=>{if(saving||done||button.disabled)return;submitted=submitted||{action:'adjust',operationId,revision:data.revision,percentual:q('#salary-percent').value,minimo:q('#salary-minimum').value,vigencia:q('#salary-effective').value};saving=true;button.disabled=true;ov.querySelectorAll('input').forEach(el=>el.disabled=true);try{const j=await rhApi('/salary-table',{method:'POST',body:JSON.stringify(submitted)});done=true;button.textContent='Reajuste registrado';q('[data-close]').textContent='Fechar';q('[data-message]').textContent=j.repeated?'Esta confirmação já havia sido salva. Nenhum reajuste adicional foi aplicado.':'Versão salva no histórico. Valores individuais preservados.';await A.salaryReload();}catch(e){q('[data-message]').textContent=e.message;}finally{saving=false;if(!done)button.disabled=false;}};}catch(e){toast('❌ '+e.message);}};
