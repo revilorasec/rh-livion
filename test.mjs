@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.24.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.24.1"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -417,4 +417,21 @@ test('Contrato usa tabela vigente mesmo quando a referência individual difere',
  const table={cargo:'Teste',empresa:'RH',versoes:['2026-01-01','2027-01-01'].map((vigencia,i)=>({vigencia,novos:[{nivel:'0',salario:1500+i*100}]}))};
  const rate=scope.admRate({tabelasSalariais:[table]},{cargo:'Teste',nivel:0},'2026-12-14','RH');
  assert.equal(rate.amount,1500);assert.equal(rate.diverges,true);
+});
+
+test('Atividades do cargo são reutilizadas sem alterar a tabela e benefícios seguem a seleção',async()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const nome='Técnico em Eletrônica',DB={cargosMeta:[{nome}],cargos:[{cargo:nome,nivel:2,salario:2284.28}],funcionarios:[]};
+ const context={A:{},DB,electronicsRole:n=>n===nome,electronicsTable:()=>true,saveDB:async()=>true,toast:()=>{},openForm:(title,fields,values,submit)=>({fields,values,submit})};
+ vm.runInNewContext(html.slice(html.indexOf('function cargoAtividades('),html.indexOf('function admAllowed('))+html.slice(html.indexOf('A.novoCargo ='),html.indexOf('A.delCargoMeta =')),context);
+ const form=context.A.editCargoMeta(encodeURIComponent(nome));
+ await form.submit({atividades:'Diagnóstico\nTeste'});
+ assert.equal(context.A.editCargoMeta(encodeURIComponent(nome)).values.atividades,'Diagnóstico\nTeste');
+ assert.equal(DB.cargos[0].salario,2284.28);
+ assert.equal(context.A.novoCargo().fields.some(x=>x.k==='atividades'),true);
+ assert.match(context.admExtras({a:'on'}),/alimentação/);
+ assert.doesNotMatch(context.admExtras({a:'on'}),/SLA/);
+ context.saveDB=async()=>false;
+ await form.submit({atividades:'outro'});
+ assert.equal(context.cargoAtividades(nome),'Diagnóstico\nTeste');
 });

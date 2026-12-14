@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.24.0";
+const APP_VER = "1.24.1";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1301,14 +1301,15 @@ function vCargos(){
     const nAtivos = DB.funcionarios.filter(f=>f.status==="Ativo"&&f.cargo===nome).length;
     const sals = nvs.map(c=>c.salario).filter(v=>v!=null);
     const faixa = sals.length ? (sals.length>1 ? money(Math.min(...sals))+" – "+money(Math.max(...sals)) : money(sals[0])) : "sem níveis";
-    const key = encodeURIComponent(nome);
+    const key = encodeURIComponent(nome).replaceAll("'","%27");
     return `<div class="card">
       <div style="display:flex;align-items:center;gap:12px;cursor:pointer" onclick="A.toggleCargo('${key}')">
         <div style="flex:1;min-width:0"><b>${esc(nome)}</b>
-          <div style="color:var(--mut);font-size:.8rem;margin-top:2px">${nvs.length} nível${nvs.length!==1?"is":""} · ${faixa}</div></div>
+          <div style="color:var(--mut);font-size:.8rem;margin-top:2px">${nvs.length} ${nvs.length===1?'nível':'níveis'} · ${faixa}</div></div>
         ${nAtivos?`<span class="badge b-info">${nAtivos} ativo${nAtivos>1?"s":""}</span>`:""}
         <span style="color:var(--mut);font-size:.8rem">${open?"▲":"▼"}</span>
       </div>
+      ${open?`<div class="readonly-note" style="margin-top:12px;white-space:pre-wrap;overflow-wrap:anywhere"><b>Atividades principais${electronicsRole(nome)&&!DB.atividadesCargos?.some(x=>x.cargo===nome)?' · sugestão para revisar':''}</b><br>${esc(cargoAtividades(nome)||'Preencha em Editar cargo para reutilizar no contrato.')}</div>${(electronicsRole(nome)||electronicsRole(meta))&&electronicsTable()&&PORTAL_DATA_META?.permissions?.edit?`<button class="btn ghost sm" style="margin-top:8px" onclick="A.editCargoMeta('${key}')">${ICONS.edit} Editar cargo</button>`:''}`:''}
       ${open?((electronicsRole(nome)||electronicsRole(meta))&&electronicsTable()?salaryRoleDetails(electronicsTable()):`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:6px">
         ${meta&&meta.observacao?`<div style="font-size:.83rem;color:var(--mut);padding:2px 2px 8px">📝 ${esc(meta.observacao)}</div>`:""}
         ${nvs.map(c=>{ const idx = DB.cargos.indexOf(c);
@@ -1474,6 +1475,17 @@ function admPDF(PDF,model,values,keys){
  }
  return pdf;
 }
+function cargoAtividades(nome){
+ return DB.atividadesCargos?.find(x=>x.cargo===nome)?.texto??(electronicsRole(nome)?'Diagnosticar falhas, reparar placas e equipamentos eletrônicos, realizar testes funcionais e registrar os serviços e resultados nas ordens de serviço.':'');
+}
+function atualizarAtividades(anterior,cargo,texto){
+ DB.atividadesCargos=[...(DB.atividadesCargos||[]).filter(x=>x.cargo!==anterior&&x.cargo!==cargo),{cargo,texto:texto||''}];
+}
+function admExtras(v){
+ const items=[v.a&&'auxílio-alimentação',v.s&&'incentivo por SLA',v.r&&'bônus por reparos e reparabilidade'].filter(Boolean);
+ return [items.length?'Termos anexos, conforme os critérios de cada programa: '+items.join(', ')+'.':'Benefícios conforme as condições e os instrumentos aplicáveis.',v.outros].filter(Boolean).join('\n');
+}
+const jornadaAdmissao='Segunda a sexta-feira, das 8h às 17h, com intervalo para almoço das 12h às 13h. Jornada de 8 horas diárias e 40 horas semanais.';
 function admAllowed(){return salaryCanEdit()&&canReadFiles()&&PORTAL_DATA_META.permissions.sensitive;}
 async function admLib(){
  if(!window.jspdf?.jsPDF)await new Promise((ok,fail)=>{
@@ -1505,12 +1517,11 @@ A.admission=async()=>{
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
  ${field('date','Admissão',f.dataAdmissao?.slice(0,10),'date')}
  <div class="fld"><label for="adm-tipo">Modalidade</label><select name="tipo" id="adm-tipo"><option value="exp">Experiência de 45 dias · prorrogação opcional</option><option value="ind">Prazo indeterminado</option></select></div>
- ${field('cpf','CPF',p.cpf)}${field('endereco','Endereço residencial',p.endereco)}${field('setor','Setor',f.departamento||f.setor)}
- ${field('local','Local de trabalho',f.localTrabalho)}
- ${field('atividades','Atividades principais',f.atividades,'area')}
- ${field('jornada','Dias, horários, intervalo, total semanal, repouso, ponto e compensação',f.jornada,'area')}
- ${field('extras','Adicionais, benefícios e instrumentos aplicáveis',f.adicionais,'area')}
- ${field('canal','Canal para conferência','RH')}
+ ${field('cpf','CPF',p.cpf)}${field('endereco','Endereço residencial',p.endereco)}
+ ${field('local','Local de trabalho',f.localTrabalho||model.sede)}
+ ${field('atividades',tech&&!DB.atividadesCargos?.some(x=>x.cargo===f.cargo)?'Atividades principais · sugestão para revisar':'Atividades principais',cargoAtividades(f.cargo)||f.atividades,'area')}
+ ${field('jornada','Jornada de trabalho',f.jornada||jornadaAdmissao,'area')}
+ <div class="fld"><label for="adm-outros">Outros adicionais ou acordos (opcional)</label><input id="adm-outros" name="outros" maxlength="180" value="${esc(f.adicionais)}" placeholder="Somente o que não consta nos termos"></div>
  ${field('vig','Vigência dos termos',f.dataAdmissao?.slice(0,10),'date')}</div>
  <div class="readonly-note" style="margin:14px 0;white-space:pre-line" data-info></div>
  <label data-warning><input type="checkbox" name="ack"> Conferi o salário da tabela para esta admissão.</label>
@@ -1522,7 +1533,7 @@ A.admission=async()=>{
  const selected=()=>['c','a','s','r','p'].filter(k=>e[k].checked);
  function refresh(){
  const keys=selected(),contract=e.c.checked,extend=e.p.checked,benefits=e.a.checked||e.s.checked||e.r.checked;
- for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,setor:contract||benefits,local:contract,atividades:contract,jornada:contract,extras:contract,canal:benefits,vig:benefits})){
+ for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:benefits})){
  e[k].disabled=!show;e[k].parentElement.style.display=show?'':'none';
  }
  btn.disabled=true;e.ack.checked=false;e.ack.required=false;e.ack.parentElement.hidden=true;
@@ -1559,7 +1570,7 @@ A.admission=async()=>{
  const v=Object.fromEntries([...new FormData(form)].map(([k,x])=>[k,x.trim()]));
  for(const field of form.querySelectorAll('input[required]:enabled,textarea:enabled'))if(!field.value.trim())throw Error('Preencha '+field.labels[0].textContent);
  if(v.cpf){const n=v.cpf.replace(/\D/g,'');if(n.length!==11||/^(\d)\1+$/.test(n)||![9,10].every(i=>[...n.slice(0,i)].reduce((a,b,j)=>a+Number(b)*(i+1-j),0)*10%11%10===Number(n[i])))throw Error('Confira o CPF antes de emitir.');v.cpf=n.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4')}
- Object.assign(v,admDates(v.date),{id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
+ Object.assign(v,admDates(v.date),{canal:"RH",extras:admExtras(v),id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
  if(v.c){const rate=admRate(DB,f,v.date,model.empresa);v.salario=money(rate.amount);v.extenso=admWords(rate.amount)}
  const keys=selected(),PDF=await admLib();
  if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
@@ -2259,18 +2270,33 @@ A.editProj = id=>{ const p = id!==-1?getProj(id):null;
 /* --- cargos (catálogo) / níveis / regras --- */
 A.novoCargo = ()=> openForm("Novo cargo", [
     {k:"nome", label:"Nome do cargo", req:1, full:1, ph:"ex.: Técnico em Eletrônica"},
+    {k:"atividades",label:"Atividades principais para o contrato",type:"textarea",full:1},
     {k:"observacao", label:"Observação", type:"textarea"},
   ], {}, async v=>{
     if(DB.cargosMeta.some(c=>c.nome.toLowerCase()===v.nome.toLowerCase())){ toast("Esse cargo já existe"); return false; }
+    if((v.atividades||"").length>550){toast("Use até 550 caracteres nas atividades.");return false;}
+    const old=DB.atividadesCargos;atualizarAtividades(null,v.nome,v.atividades);
     DB.cargosMeta.push({nome:v.nome, observacao:v.observacao||null});
-    if(await saveDB()){ toast("✅ Cargo criado — abra-o para adicionar níveis"); S.cargoOpen=v.nome; }
+    if(await saveDB()){ toast("✅ Cargo criado — abra-o para adicionar níveis"); S.cargoOpen=v.nome; }else{DB.cargosMeta.pop();DB.atividadesCargos=old;return false;}
   });
 A.editCargoMeta = key=>{ const nome = decodeURIComponent(key); const meta = DB.cargosMeta.find(c=>c.nome===nome) || {nome, observacao:null};
+  if((electronicsRole(nome)||electronicsRole(meta))&&electronicsTable()){
+    return openForm("Editar cargo — "+nome,[{k:"atividades",label:"Atividades principais para o contrato",type:"textarea",full:1}],{atividades:cargoAtividades(nome)},async v=>{
+      if((v.atividades||'').length>550){toast("Use até 550 caracteres nas atividades.");return false;}
+      const old=DB.atividadesCargos;atualizarAtividades(nome,nome,v.atividades);
+      if(!await saveDB()){DB.atividadesCargos=old;return false;}toast("Atividades salvas");
+    });
+  }
   openForm("Editar cargo", [
     {k:"nome", label:"Nome do cargo", req:1, full:1},
+    {k:"atividades",label:"Atividades principais para o contrato",type:"textarea",full:1},
     {k:"observacao", label:"Observação", type:"textarea"},
-  ], meta, async v=>{
+  ], {...meta,atividades:cargoAtividades(nome)}, async v=>{
+    if((v.atividades||'').length>550){toast("Use até 550 caracteres nas atividades.");return false;}
     if(v.nome!==nome && DB.cargosMeta.some(c=>c.nome.toLowerCase()===v.nome.toLowerCase())){ toast("Já existe um cargo com esse nome"); return false; }
+    const old=DB.atividadesCargos,previous=structuredClone(DB.cargosMeta),opened=S.cargoOpen;
+    const affected=[...DB.cargos,...DB.funcionarios].filter(x=>x.cargo===nome);
+    atualizarAtividades(nome,v.nome,v.atividades);
     // renomear propaga para níveis e funcionários
     if(v.nome!==nome){
       DB.cargos.forEach(c=>{ if(c.cargo===nome) c.cargo=v.nome; });
@@ -2279,7 +2305,7 @@ A.editCargoMeta = key=>{ const nome = decodeURIComponent(key); const meta = DB.c
     }
     if(DB.cargosMeta.find(c=>c.nome===nome)) Object.assign(DB.cargosMeta.find(c=>c.nome===nome), {nome:v.nome, observacao:v.observacao||null});
     else DB.cargosMeta.push({nome:v.nome, observacao:v.observacao||null});
-    if(await saveDB()) toast("✅ Salvo");
+    if(await saveDB()) toast("✅ Salvo");else{DB.atividadesCargos=old;DB.cargosMeta=previous;S.cargoOpen=opened;affected.forEach(x=>x.cargo=nome);return false;}
   }); };
 A.delCargoMeta = key=>{ const nome = decodeURIComponent(key);
   const nNiveis = DB.cargos.filter(c=>c.cargo===nome).length;
@@ -2287,6 +2313,7 @@ A.delCargoMeta = key=>{ const nome = decodeURIComponent(key);
   confirmar(`Excluir o cargo “${nome}”?${nNiveis?` ${nNiveis} nível(is) serão removidos.`:""}${nFunc?` ${nFunc} funcionário(s) continuarão com esse cargo no cadastro.`:""}`, async ()=>{
     DB.cargos = DB.cargos.filter(c=>c.cargo!==nome);
     DB.cargosMeta = DB.cargosMeta.filter(c=>c.nome!==nome);
+    DB.atividadesCargos=(DB.atividadesCargos||[]).filter(x=>x.cargo!==nome);
     if(S.cargoOpen===nome) S.cargoOpen=null;
     if(await saveDB()) toast("✅ Cargo excluído");
   }); };
