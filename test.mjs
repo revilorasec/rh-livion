@@ -1,4 +1,4 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync} from 'node:fs';
 import {stripTypeScriptTypes} from 'node:module';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
@@ -18,7 +18,7 @@ const basePayload={
 };
 
 function fixture({email='ana@example.invalid',admin=false,actions=['*'],payload=basePayload,userType='INTERNO',apps=['rh'],conflicts=0,failUpdates=false}={}){
-  let handler;const state={row:{id:1,revision:7,payload:structuredClone(payload),updated_at:null,updated_by:null},writes:0,uploads:[],removes:[],signed:[]};
+  let handler;const state={row:{id:1,revision:7,payload:structuredClone(payload),updated_at:null,updated_by:null},writes:0,uploads:[],removes:[],signed:[],reads:[]};
   const db={
     from(table){let op='read',values=null,filters=[];const q={
       select(){return q;},eq(k,v){filters.push([k,v]);return q;},update(v){op='update';values=v;return q;},insert(v){op='insert';values=v;return q;},
@@ -37,7 +37,10 @@ function fixture({email='ana@example.invalid',admin=false,actions=['*'],payload=
       async upload(path,file){state.uploads.push({path,size:file.size});return {data:{path},error:null};},
       async remove(paths){state.removes.push(...paths);return {data:paths,error:null};},
       async createSignedUploadUrl(path){state.signed.push({path});return {data:{signedUrl:"https://files.invalid/upload/"+path},error:null};},
-      async createSignedUrl(path,_seconds,opt){state.signed.push({path,opt});return {data:{signedUrl:'https://files.invalid/'+encodeURIComponent(path)},error:null};},
+      async download(path){
+        state.reads.push(path);
+        return {data:path.endsWith('.docx')?new Blob(['synthetic template'],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}):new Blob(['%PDF-1.4'],{type:'application/pdf'})};
+      },
     };}},
   };
   vm.runInNewContext(code,{portalContext:async()=>({user:{email,name:'Synthetic'},administrator:admin,actions}),createClient:()=>db,Deno:{env:{get:()=>''},serve:fn=>{handler=fn;}},Request,Response,URL,FormData,File,Blob,TextDecoder,crypto,structuredClone,atob,console,fetch:async()=>Response.json({id:'synthetic',displayName:'Synthetic',mail:email})});
@@ -61,7 +64,7 @@ test('funcionário vinculado não grava a base mesmo com ação administrativa r
 test('perfil externo continua bloqueado no RH',async()=>{const r=await fixture({userType:'EXTERNO'}).call();assert.equal(r.status,403);});
 
 test('funcionário abre arquivo próprio, mas não arquivo de terceiro',async()=>{
-  const own=fixture(),r1=await own.call('/staff-files?path='+encodeURIComponent('funcionarios/F1/holerites/own.pdf'));assert.equal(r1.status,200);assert.equal(own.state.signed[0].path,'funcionarios/F1/holerites/own.pdf');
+  const own=fixture(),r1=await own.call('/staff-files?private=1&path='+encodeURIComponent('funcionarios/F1/holerites/own.pdf'));assert.equal(r1.status,200);assert.equal(own.state.reads[0],'funcionarios/F1/holerites/own.pdf');
   const other=fixture(),r2=await other.call('/staff-files?path='+encodeURIComponent('funcionarios/F2/documentos/other.pdf'));assert.equal(r2.status,403);assert.equal(other.state.signed.length,0);
 });
 
@@ -75,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.23.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.23.1"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -157,10 +160,10 @@ test('RH gerencia categorias sem excluir grupos ocupados e leitura não permite 
  assert.equal((await fixture({email:'basic@example.invalid',actions:['rh.visualizar_dados_basicos']}).call('/library')).status,403);
 });
 function libraryForm(revision=7){const form=new FormData();form.append('revision',String(revision));form.append('titulo','Modelo de contrato');form.append('categoriaId','contratacao');form.append('versao','1.0');form.append('revisao','2026-11-24');form.append('descricao','Modelo em branco');form.append('file',new File(['synthetic template'],'modelo.docx',{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'}));return form;}
-test('biblioteca cadastra modelo, preserva anexo na edição, assina download e arquiva sem apagar',async()=>{
+test('biblioteca cadastra modelo, preserva anexo na edição, entrega o arquivo privado e arquiva sem apagar',async()=>{
  const f=fixture({admin:true});let r=await f.call('/library/documents',{method:'POST',body:libraryForm()});assert.equal(r.status,200);let d=(await r.json()).library.documentos[0];assert.equal(d.nome,'modelo.docx');assert.match(d.arquivo,/^biblioteca\//);assert.equal(f.state.row.payload.funcionarios[0].documentos.length,1);
  r=await f.call('/library/documents',{method:'POST',body:{revision:8,id:d.id,titulo:'Contrato revisado',categoriaId:'contratacao',versao:'1.1'}});assert.equal(r.status,200);assert.equal((await r.json()).library.documentos[0].arquivo,d.arquivo);assert.equal(f.state.uploads.length,1);
- assert.equal((await f.call('/library/files?id='+d.id+'&download=1')).status,200);assert.equal(f.state.signed[0].opt.download,'modelo.docx');assert.equal((await f.call('/library/files?id=missing')).status,404);
+ assert.equal((await f.call('/library/files?private=1&id='+d.id)).status,200);assert.deepEqual(f.state.reads,[d.arquivo]);assert.equal((await f.call('/library/files?id=missing')).status,404);
  assert.equal((await f.call('/library/categories',{method:'POST',body:{revision:9,id:'contratacao',action:'delete'}})).status,409);
  assert.equal((await f.call('/library/documents',{method:'POST',body:{revision:9,id:d.id,action:'archive'}})).status,200);assert.equal(f.state.row.payload.bibliotecaRh.documentos[0].arquivado,true);assert.equal(f.state.removes.length,0);
  assert.equal((await f.call('/library/documents',{method:'POST',body:{revision:10,id:d.id,action:'restore'}})).status,200);
@@ -251,6 +254,7 @@ function candidateUI({edit=true,view=true}={}){
   const state={saved:[],form:null,rendered:0,popup:null,popupBlocked:false};
   const ctx={A:{},S:{filtro:'Candidato',busca:'',ordCadastros:'recente',candFiltro:'todos'},DB:{funcionarios:[f,blocked,recent],projetos:[]},PORTAL_DATA_META:{revision:7,permissions:{recruitView:view,recruitEdit:edit}},aviso:'',esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),fmtDate:v=>v,sBadge:()=>'',avatarHtml:()=>'',ICONS:{},busy:()=>{},toast:m=>{state.message=m;},render:()=>{state.rendered++;},
     getF:id=>[f,blocked,recent].find(x=>x.id===id),openForm:(title,fields,values,save)=>{state.form={title,fields,values,save};},localStorage:{setItem(){}},
+    staffPreview:async(path,vac,download,id)=>{if(state.popupBlocked)throw Error('Falha simulada');state.preview={path,id};},
     window:{open(){if(state.popupBlocked)return null;state.popup={closed:false,close(){this.closed=true;}};return state.popup;}},
     rhApi:async(path,options)=>{if(path.startsWith('/staff-files'))return {url:'https://files.invalid/cv'};const data=JSON.parse(options.body);state.saved.push(data);return {revision:data.revision+1,recrutamento:{curriculo:{arquivo:f.curriculo,abertoEm:'2026-12-06T10:00:00Z'}}};}};
   vm.createContext(ctx);
@@ -276,7 +280,7 @@ test('tela de candidatos ordena os mais recentes, filtra fila e mantém ficha en
 test('interface abre o currículo antes de gravar abertura e mantém revisão manual',async()=>{
   const {ctx,f,state}=candidateUI();
   await ctx.A.candAbrir(f.id);
-  assert.equal(state.popup.location,'https://files.invalid/cv');
+  assert.equal(state.popup,null);assert.deepEqual(state.preview,{path:'curriculos/FUN0002/cv.pdf',id:f.id});
   assert.equal(state.saved[0].action,'abrir-cv');
   assert.equal(state.saved[0].revisado,undefined);
   await ctx.A.candRevisar(f.id);
@@ -339,9 +343,9 @@ test('Biblioteca renova uma vez após 401, confere arquivo e não repete gravaç
  let attempts=0,refresh=0,wrong=false;
  const sandbox={RH_API,PORTAL_SESSION,URL,FormData,crypto,setTimeout,clearTimeout,channel:{postMessage({requestId}){refresh++;this.onmessage({data:{requestId,token:'new'}})}},
   fetch:async(url,opt)=>{
-   if(url instanceof URL)return new Response('%PDF-1.4',{headers:{'content-type':'application/pdf'}});
+
    attempts++;if(opt.headers.Authorization!=='Bearer new')return new Response('',{status:401});
-   return Response.json({url:'https://files.invalid/storage/v1/object/sign/rh-staff-files/'+(wrong?'biblioteca/outro/a.pdf':item.arquivo)});
+   return new Response('%PDF-1.4',{headers:{'content-type':'application/octet-stream','X-RH-Type':'application/pdf','X-RH-File':encodeURIComponent(wrong?'biblioteca/outro/a.pdf':item.arquivo)}});
   }};
  vm.runInNewContext(code+'\nrhChannel=channel;',sandbox);
  const result=await sandbox.libraryFile(item,true);
@@ -351,4 +355,41 @@ test('Biblioteca renova uma vez após 401, confere arquivo e não repete gravaç
  PORTAL_SESSION.token='old';const before=attempts;
  await assert.rejects(sandbox.rhApi('/data',{method:'POST',body:'{}'}),/expirou/);
  assert.equal(attempts,before+1);assert.equal(refresh,1);
+});
+
+test('perfil da Expedição sem RH não lê documentos, férias ou Biblioteca',async()=>{
+ const f=fixture({apps:['expedicao'],email:'logistica@example.invalid'});
+ for(const endpoint of ['/data','/library','/library/files?private=1&id=L','/vacation-files?private=1&path=ferias/V1/own.pdf','/staff-files?private=1&path=funcionarios/F1/holerites/own.pdf']){
+   assert.equal((await f.call(endpoint)).status,403);
+ }
+ assert.deepEqual(f.state.reads,[]);
+});
+test('vínculos trocados ou órfãos são recusados antes de consultar o armazenamento',async()=>{
+ const payload=structuredClone(basePayload);
+ payload.funcionarios[0].documentos[0].arquivo='supabase:funcionarios/F2/documentos/other.pdf';
+ payload.ferias[0].opcoesFuncionario[0].anexos[0].arquivo='ferias/V2/other.pdf';
+ payload.bibliotecaRh={documentos:[{id:'A',arquivo:'biblioteca/B/test.pdf'}]};
+ const f=fixture({payload}),admin=fixture({admin:true,payload});
+ for(const endpoint of ['/staff-files?private=1&path=funcionarios/F2/documentos/other.pdf','/vacation-files?private=1&path=ferias/V2/other.pdf']){
+   assert.equal((await f.call(endpoint)).status,403);
+ }
+ for(const endpoint of ['/library/files?private=1&id=A','/staff-files?private=1&path=funcionarios/F1/holerites/old.pdf']){
+   assert.equal((await admin.call(endpoint)).status,403);
+ }
+ assert.deepEqual([...f.state.reads,...admin.state.reads],[]);
+ const clean=fixture({admin:true});
+ assert.equal((await clean.call('/data',{method:'PUT',body:{revision:7,data:payload}})).status,403);
+ assert.equal(clean.state.writes,0);
+});
+test('entrega autenticada não devolve links e não permite cache',async()=>{
+ const f=fixture();
+ for(const url of ['/staff-files?path=funcionarios/F1/holerites/own.pdf','/vacation-files?path=ferias/V1/own.pdf']){
+   assert.equal((await f.call(url)).status,409);
+   const reply=await f.call(url+'&private=1');
+   assert.equal(reply.status,200);
+   assert.equal(reply.headers.get('content-type'),'application/octet-stream');
+   assert.match(reply.headers.get('cache-control'),/no-store/);
+   assert.equal(reply.headers.get('location'),null);
+   assert.equal(await reply.text(),'%PDF-1.4');
+ }
 });

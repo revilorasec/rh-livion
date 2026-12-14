@@ -17,7 +17,7 @@ const MAX_FILE_SIZE=10*1024*1024;
 const ALLOWED_MIME=new Set(['application/pdf','image/jpeg','image/png','image/webp','application/msword','application/vnd.openxmlformats-officedocument.wordprocessingml.document']);
 const MIME_BY_EXT:Record<string,string>={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
 
-function cors(origin:string|null){const o=origin&&ALLOWED_ORIGINS.has(origin)?origin:'https://portal.livionsolutions.com.br';return {'Access-Control-Allow-Origin':o,'Vary':'Origin','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET,PUT,POST,DELETE,OPTIONS','Content-Type':'application/json'};}
+function cors(origin:string|null){const o=origin&&ALLOWED_ORIGINS.has(origin)?origin:'https://portal.livionsolutions.com.br';return {'Cache-Control':'private, no-store','Access-Control-Expose-Headers':'X-RH-File, X-RH-Type','Access-Control-Allow-Origin':o,'Vary':'Origin','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET,PUT,POST,DELETE,OPTIONS','Content-Type':'application/json'};}
 function reply(origin:string|null,status:number,data:unknown){return new Response(JSON.stringify(data),{status,headers:cors(origin)});}
 function bearer(req:Request){const v=req.headers.get('authorization')||'';if(!v.startsWith('Bearer ')||v.length>9000)throw new Error('UNAUTHENTICATED');return v.slice(7);}
 function claims(token:string){try{const p=token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(atob(p));}catch{return {};}}
@@ -61,9 +61,68 @@ function employeePayload(payload:any,f:any){
   const own={id:f.id,nome:f.nome,status:f.status,empresa:f.empresa,cargo:f.cargo,nivel:f.nivel,departamento:f.departamento||null,tipoVinculo:f.tipoVinculo||null,dataAdmissao:f.dataAdmissao||null,dataDemissao:f.dataDemissao||null,linkedin:f.linkedin||null,foto:f.foto||null,curriculo:f.curriculo||null,pessoal:structuredClone(f.pessoal||{}),documentos:docs,projetos:structuredClone(f.projetos||[])};
   return {meta:{...(payload.meta||{}),employeePortal:true},funcionarios:[own],ferias:(payload.ferias||[]).filter((r:any)=>String(r.funcionarioId)===String(f.id)),holerites,projetos:[],clientes:[],cargos:[],regrasSalario:[],empresas:[]};
 }
-function employeeReferences(payload:any,f:any){const refs=new Set<string>();const add=(v:any)=>{const p=storedPath(v);if(validStaffPath(p))refs.add(p);};add(f.curriculo);add(f.foto);for(const d of (f.documentos||[]))add(d?.arquivo);for(const h of (payload.holerites||[]))if(String(h.funcionarioId)===String(f.id))add(h?.arquivo);return refs;}
-function vacationReferences(payload:any,f:any){const refs=new Set<string>();const add=(v:any)=>{const p=storedPath(v);if(validVacationPath(p))refs.add(p);};for(const r of (payload.ferias||[])){if(String(r.funcionarioId)!==String(f.id))continue;add(r?.comprovante?.arquivo);for(const p of (r.opcoesFuncionario||[]))for(const a of (p.anexos||[]))add(a?.arquivo);}return refs;}
-function sanitize(payload:any,ctx:any){const x=structuredClone(payload||{});delete x.bibliotecaRh;const salary=has(ctx.actions,'rh.visualizar_salarios');if(!salary)delete x.tabelasSalariais;const bank=has(ctx.actions,'rh.visualizar_dados_bancarios');const sensitive=has(ctx.actions,'rh.visualizar_dados_sensiveis');const docs=ctx.userType==='INTERNO'&&has(ctx.actions,'rh.visualizar_documentos');if(Array.isArray(x.cargos)&&!salary)x.cargos=x.cargos.map((c:any)=>({...c,salario:null}));if(Array.isArray(x.regrasSalario)&&!salary)x.regrasSalario=x.regrasSalario.map((r:any)=>({...r,salario:null}));if(Array.isArray(x.funcionarios)){x.funcionarios=x.funcionarios.map((f:any)=>{const n={...f};if(!salary)delete n.salarioIndividual;if(!canReadRecruiting(ctx))delete n.recrutamento;if(!bank)n.bancos=[];if(!docs){n.documentos=[];n.foto=null;n.curriculo=null;}if(!sensitive){const p={...(n.pessoal||{})};['cpf','rg','cnh','pis','tituloEleitor','nascimento','endereco','estadoCivil','tipoSanguineo','emergenciaNome','emergenciaTelefone','emergenciaParentesco','emergencias','dependentes','saude','qualDoenca','quaisMedicamentos','tiposAlergias'].forEach(k=>{if(k in p)p[k]=null;});n.pessoal=p;n.observacoes=null;n.avaliacao=null;}return n;});}return x;}
+function employeeReferences(payload:any,f:any){const refs=new Set<string>();const add=(v:any)=>{const p=storedPath(v);if(validStaffPath(p)&&p.split("/")[1]===String(f.id))refs.add(p);};add(f.curriculo);add(f.foto);for(const d of (f.documentos||[]))add(d?.arquivo);for(const h of (payload.holerites||[]))if(String(h.funcionarioId)===String(f.id))add(h?.arquivo);return refs;}
+function vacationReferences(payload:any,f:any){const refs=new Set<string>();for(const r of (payload.ferias||[])){const add=(v:any)=>{const p=storedPath(v);if(validVacationPath(p)&&p.split("/")[1]===String(r.id))refs.add(p);};if(String(r.funcionarioId)!==String(f.id))continue;add(r?.comprovante?.arquivo);for(const p of (r.opcoesFuncionario||[]))for(const a of (p.anexos||[]))add(a?.arquivo);}return refs;}
+function boundFile(payload:any,objectPath:string,vacation:boolean,employee:any){
+  const key=objectPath.split('/')[1];
+  const records=(vacation?payload.ferias:payload.funcionarios)||[];
+  const matches=records.filter((r:any)=>String(r.id)===key);
+  if(matches.length!==1)return false;
+  const id=vacation?matches[0].funcionarioId:key;
+  const owners=(payload.funcionarios||[]).filter((f:any)=>String(f.id)===String(id));
+  if(owners.length!==1||employee&&String(employee.id)!==String(id))return false;
+  return (vacation?vacationReferences:employeeReferences)(payload,owners[0]).has(objectPath);
+}
+function validateFileLinks(payload:any,previous:any){
+  const ids=new Set<string>();
+  const check=(v:any,id:any,vacation=false)=>{
+    const p=storedPath(v);
+    if(!p)return;
+    if(!String(v).startsWith('supabase:')&&!/^(curriculos|funcionarios|biblioteca|ferias)\//.test(p)){
+      if(p.split(/[\\/]/).includes('..')||/^(?:[a-z]+:|[\\/])/i.test(p))throw new Error('FORBIDDEN');
+      return;
+    }
+    if(!(vacation?validVacationPath(p):validStaffPath(p))||p.split('/')[1]!==String(id))throw new Error('FORBIDDEN');
+  };
+  for(const f of payload.funcionarios||[]){
+    const id=String(f.id||'');
+    if(!id||ids.has(id))throw new Error('FORBIDDEN');
+    ids.add(id);
+    const old=(previous.funcionarios||[]).find((x:any)=>String(x.id)===id);
+    if(f.pasta&&(!String(f.pasta).startsWith(id+' - ')||/[\\/]/.test(f.pasta)||f.pasta.includes('..')))throw new Error('FORBIDDEN');
+    if(old?.pasta&&old.pasta!==f.pasta)throw new Error('FORBIDDEN');
+    check(f.curriculo,id);check(f.foto,id);
+    for(const d of f.documentos||[])check(d.arquivo,id);
+  }
+  for(const h of payload.holerites||[])check(h.arquivo,h.funcionarioId);
+  const vacations=new Set<string>();
+  for(const r of payload.ferias||[]){
+    const id=String(r.id);
+    if(vacations.has(id))throw new Error('FORBIDDEN');
+    vacations.add(id);
+    const old=(previous.ferias||[]).find((x:any)=>String(x.id)===id);
+    if(old&&String(old.funcionarioId)!==String(r.funcionarioId))throw new Error('FORBIDDEN');
+    check(r.comprovante?.arquivo,id,true);
+    for(const opt of r.opcoesFuncionario||[])for(const a of opt.anexos||[])check(a.arquivo,id,true);
+  }
+}
+async function privateFile(origin:string|null,url:URL,ctx:any,bucket:string,path:string,action:string,target:string,item?:any){
+  if(url.searchParams.get('private')!=='1')return reply(origin,409,{error:'Atualize a página do Portal para abrir o anexo com segurança.'});
+  const {data,error}=await db.storage.from(bucket).download(path);
+  if(error||!data||!data.size)return reply(origin,404,{error:'Arquivo indisponível. Solicite a conferência ao RH.'});
+  const type=data.type.split(';')[0].toLowerCase();
+  if(data.size>MAX_FILE_SIZE||item&&(Number(item.tamanho)!==data.size||item.mime!==type)||
+     type==='application/pdf'&&await data.slice(0,5).text()!=='%PDF-')
+    return reply(origin,409,{error:'O arquivo não corresponde ao cadastro. Solicite a conferência ao RH.'});
+  await audit(ctx.me.email,action,target);
+  return new Response(data,{headers:{...cors(origin),'Content-Type':'application/octet-stream',
+    'Content-Disposition':'attachment','X-Content-Type-Options':'nosniff','X-RH-File':encodeURIComponent(path),'X-RH-Type':type,
+    'Content-Security-Policy':"default-src 'none'; sandbox"}});
+}
+function sanitize(payload:any,ctx:any){const x=structuredClone(payload||{});delete x.bibliotecaRh;const salary=has(ctx.actions,'rh.visualizar_salarios');if(!salary)delete x.tabelasSalariais;const bank=has(ctx.actions,'rh.visualizar_dados_bancarios');const sensitive=has(ctx.actions,'rh.visualizar_dados_sensiveis');const docs=ctx.userType==='INTERNO'&&has(ctx.actions,'rh.visualizar_documentos');if(Array.isArray(x.cargos)&&!salary)x.cargos=x.cargos.map((c:any)=>({...c,salario:null}));if(Array.isArray(x.regrasSalario)&&!salary)x.regrasSalario=x.regrasSalario.map((r:any)=>({...r,salario:null}));if(Array.isArray(x.funcionarios)){x.funcionarios=x.funcionarios.map((f:any)=>{const n={...f};if(!salary)delete n.salarioIndividual;if(!canReadRecruiting(ctx))delete n.recrutamento;if(!bank)n.bancos=[];if(!docs){n.documentos=[];n.foto=null;n.curriculo=null;}if(!sensitive){const p={...(n.pessoal||{})};['cpf','rg','cnh','pis','tituloEleitor','nascimento','endereco','estadoCivil','tipoSanguineo','emergenciaNome','emergenciaTelefone','emergenciaParentesco','emergencias','dependentes','saude','qualDoenca','quaisMedicamentos','tiposAlergias'].forEach(k=>{if(k in p)p[k]=null;});n.pessoal=p;n.observacoes=null;n.avaliacao=null;}return n;});}if(!docs&&!canWriteDocuments(ctx)){
+    delete x.holerites;
+    for(const r of x.ferias||[]){delete r.comprovante;for(const opt of r.opcoesFuncionario||[])delete opt.anexos;}
+  }return x;}
 async function audit(actor:string,action:string,target:string,detail:any={}){await db.from('access_audit').insert({actor_email:actor,action,target,detail});}
 
 function libraryData(payload:any){return payload.bibliotecaRh||{categorias:[{id:'contratacao',nome:'Contratação — assinatura'},{id:'orientacoes',nome:'Normas e orientações'},{id:'comunicados',nome:'Comunicados e avisos'}],documentos:[]};}
@@ -110,7 +169,7 @@ Deno.serve(async(req)=>{
   if(req.method==='OPTIONS')return new Response(null,{status:204,headers:cors(origin)});
   try{
     const url=new URL(req.url),base='/rh-api',i=url.pathname.indexOf(base),path=i>=0?url.pathname.slice(i+base.length)||'/':'/';
-    if(path==='/health'&&req.method==='GET')return reply(origin,200,{ok:true,service:'rh-api',version:25});
+    if(path==='/health'&&req.method==='GET')return reply(origin,200,{ok:true,service:'rh-api',version:26});
     const ctx=await rhAccess(req);
     if(ctx.userType!=='INTERNO')throw new Error('FORBIDDEN');
 
@@ -138,8 +197,13 @@ Deno.serve(async(req)=>{
       const current=await row();libraryAccess(current.payload,ctx);return reply(origin,200,{ok:true,library:libraryData(current.payload),revision:current.revision,edit:canWriteDocuments(ctx)});
     }
     if(path==='/library/files'&&req.method==='GET'){
-      const current=await row();libraryAccess(current.payload,ctx);const item=libraryData(current.payload).documentos.find((d:any)=>d.id===url.searchParams.get('id'));if(!item)return reply(origin,404,{error:'Documento não encontrado'});
-      if(!/^biblioteca\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/.test(item.arquivo))throw new Error('FORBIDDEN');const signed=await db.storage.from(STAFF_BUCKET).createSignedUrl(item.arquivo,120,{download:url.searchParams.get('download')==='1'?item.nome:false});if(signed.error)throw signed.error;await audit(ctx.me.email,'RH_LIBRARY_OPEN',item.id);return reply(origin,200,{ok:true,url:signed.data.signedUrl});
+      const current=await row();libraryAccess(current.payload,ctx);
+      const matches=libraryData(current.payload).documentos.filter((d:any)=>d.id===url.searchParams.get('id'));
+      if(!matches.length)return reply(origin,404,{error:'Documento não encontrado'});
+      if(matches.length!==1)throw new Error('FORBIDDEN');
+      const item=matches[0];
+      if(!/^biblioteca\/[A-Za-z0-9_-]+\/[A-Za-z0-9._-]+$/.test(item.arquivo)||item.arquivo.split('/')[1]!==item.id||item.arquivo.includes('..'))throw new Error('FORBIDDEN');
+      return await privateFile(origin,url,ctx,STAFF_BUCKET,item.arquivo,'RH_LIBRARY_OPEN',item.id,item);
     }
     if((path==='/library/categories'||path==='/library/documents')&&req.method==='POST'){
       const current=await row();libraryAccess(current.payload,ctx,true);const multipart=req.headers.get('content-type')?.includes('multipart/form-data'),form=multipart?await req.formData():null,body=form?Object.fromEntries(form.entries()):await req.json();
@@ -176,9 +240,10 @@ Deno.serve(async(req)=>{
     }
     if(path==='/vacation-files'&&req.method==='GET'){
       const objectPath=String(url.searchParams.get('path')||'');if(!validVacationPath(objectPath))return reply(origin,400,{error:'Caminho de arquivo inválido'});
-      const current=await row(),f=!ctx.admin?linkedEmployee(current.payload,ctx,false):null;if(f){if(!vacationReferences(current.payload,f).has(objectPath))throw new Error('FORBIDDEN');}else if(!canReadDocuments(ctx))throw new Error('FORBIDDEN');
-      const signed=await db.storage.from(VACATION_BUCKET).createSignedUrl(objectPath,120,{download:url.searchParams.get('download')==='1'});if(signed.error)throw signed.error;
-      await audit(ctx.me.email,'RH_VACATION_FILE_OPEN',objectPath);return reply(origin,200,{ok:true,url:signed.data.signedUrl,expiresIn:120});
+      const current=await row(),f=!ctx.admin?linkedEmployee(current.payload,ctx,false):null;
+      if((!f&&!canReadDocuments(ctx))||!boundFile(current.payload,objectPath,true,f))throw new Error("FORBIDDEN");
+      return await privateFile(origin,url,ctx,VACATION_BUCKET,objectPath,'RH_VACATION_FILE_OPEN',objectPath);
+
     }
     if(path==='/vacation-files'&&req.method==='DELETE'){
       const current=await row();if((!ctx.admin&&linkedEmployee(current.payload,ctx,false))||!canWriteDocuments(ctx))throw new Error('FORBIDDEN');const objectPath=String(url.searchParams.get('path')||'');if(!validVacationPath(objectPath))return reply(origin,400,{error:'Caminho de arquivo inválido'});
@@ -252,8 +317,9 @@ Deno.serve(async(req)=>{
     }
     if(path==='/staff-files'&&req.method==='GET'){
       const objectPath=String(url.searchParams.get('path')||'');if(!validStaffPath(objectPath))return reply(origin,400,{error:'Caminho de arquivo inválido'});
-      const current=await row(),f=!ctx.admin?linkedEmployee(current.payload,ctx,false):null;if(f){if(!employeeReferences(current.payload,f).has(objectPath))throw new Error('FORBIDDEN');}else if(!canReadDocuments(ctx))throw new Error('FORBIDDEN');
-      const signed=await db.storage.from(STAFF_BUCKET).createSignedUrl(objectPath,120,{download:url.searchParams.get('download')==='1'});if(signed.error)throw signed.error;await audit(ctx.me.email,'RH_STAFF_FILE_OPEN',objectPath);return reply(origin,200,{ok:true,url:signed.data.signedUrl,expiresIn:120});
+      const current=await row(),f=!ctx.admin?linkedEmployee(current.payload,ctx,false):null;
+      if((!f&&!canReadDocuments(ctx))||!boundFile(current.payload,objectPath,false,f))throw new Error("FORBIDDEN");
+      return await privateFile(origin,url,ctx,STAFF_BUCKET,objectPath,'RH_STAFF_FILE_OPEN',objectPath);
     }
     if(path==='/staff-files'&&req.method==='DELETE'){
       const current=await row();if((!ctx.admin&&linkedEmployee(current.payload,ctx,false))||!canWriteDocuments(ctx))throw new Error('FORBIDDEN');const objectPath=String(url.searchParams.get('path')||'');if(!validStaffPath(objectPath))return reply(origin,400,{error:'Caminho de arquivo inválido'});const removed=await db.storage.from(STAFF_BUCKET).remove([objectPath]);if(removed.error)throw removed.error;await audit(ctx.me.email,'RH_STAFF_FILE_DELETE',objectPath);return reply(origin,200,{ok:true});
@@ -343,6 +409,7 @@ Deno.serve(async(req)=>{
       });
       const linked=new Map<string,string>();for(const f of funcionarios){if(!isEmployeeAccess(f))continue;const e=email(f.loginEmail);if(!/^\S+@\S+\.\S+$/.test(e))return reply(origin,400,{error:`E-mail de acesso inválido em ${f.nome||f.id}`});if(linked.has(e))return reply(origin,409,{error:'O mesmo e-mail de acesso está vinculado a mais de um funcionário.'});linked.set(e,String(f.id));}
       const payload={...current.payload,...incoming,bibliotecaRh:current.payload.bibliotecaRh,tabelasSalariais:current.payload.tabelasSalariais,cargosMeta:salaryTable(current.payload)?[...(incoming.cargosMeta||[]).filter((m:any)=>!electronicsRole(m)&&m.nome!==salaryTable(current.payload).cargo),...(current.payload.cargosMeta||[]).filter((m:any)=>electronicsRole(m)||m.nome===salaryTable(current.payload).cargo)]:incoming.cargosMeta,funcionarios,cargos:current.payload.cargos||[],regrasSalario:current.payload.regrasSalario||[],projetos:current.payload.projetos||[],clientes:current.payload.clientes||[]},next=body.revision+1;
+      validateFileLinks(payload,current.payload);
       const saved=await db.from('portal_rh_data').update({payload,revision:next,updated_at:new Date().toISOString(),updated_by:ctx.me.email}).eq('id',1).eq('revision',body.revision).select('revision').maybeSingle();if(saved.error)throw saved.error;if(!saved.data)return reply(origin,409,{error:'A base foi alterada. Recarregue antes de salvar.'});await audit(ctx.me.email,'RH_DATA_SAVE','RH',{revision:next});return reply(origin,200,{ok:true,revision:next});
     }
     if(path==='/bootstrap'&&req.method==='POST'){
