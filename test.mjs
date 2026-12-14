@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 
 const source=readFileSync(new URL('./supabase/functions/rh-api/index.ts',import.meta.url),'utf8');
-const code=stripTypeScriptTypes(source.replace(/^import .*\n/gm,''));
+const code=stripTypeScriptTypes(source.replace(/^import .*\r?\n/gm,''));
 const tenant='911e1aee-070e-421b-ae71-439f01c2263e',client='88cf5cba-9f67-467d-8a51-9638200bed52';
 const token='x.'+Buffer.from(JSON.stringify({tid:tenant,azp:client})).toString('base64url')+'.x';
 const basePayload={
@@ -329,3 +329,26 @@ test('cálculo da prévia é puro e sempre parte da tabela vigente',()=>{
 test('CBO identifica nome alternativo e rejeita enquadramento de legado inativo',async()=>{const payload=salaryFixtureData();payload.cargos.forEach(c=>{if(c.cargo==='Técnico em Eletrônica')c.cargo='Técnico de bancada';});payload.cargosMeta[0].nome='Técnico de bancada';payload.funcionarios.forEach(f=>{if(f.cargo==='Técnico em Eletrônica')f.cargo='Técnico de bancada';});const {f}=await initializedSalary({payload});assert.equal(f.state.row.payload.tabelasSalariais[0].cargo,'Técnico de bancada');const bad=fixture({admin:true,payload:salaryFixtureData()});assert.equal((await bad.call('/salary-table',{method:'POST',body:{revision:7,operationId:'legacy-block-test',action:'initialize',bindings:[{id:'LEGACY',nivel:'3'}]}})).status,400);assert.equal(bad.state.writes,0);});
 
 test('edição sem acesso salarial não injeta salário individual em cadastro novo',async()=>{const f=fixture({email:'editor@example.invalid',actions:['rh.editar_funcionarios','rh.visualizar_dados_basicos']});const data=structuredClone(basePayload);data.funcionarios.push({id:'NEW',nome:'Pessoa nova',status:'Ativo',cargo:'Analista',salarioIndividual:8888});assert.equal((await f.call('/data',{method:'PUT',body:{revision:7,data}})).status,200);assert.equal(f.state.row.payload.funcionarios.find(x=>x.id==='NEW').salarioIndividual,undefined);});
+
+test('Biblioteca renova uma vez após 401, confere arquivo e não repete gravações',async()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const code=html.slice(html.indexOf('let rhChannel='),html.indexOf('async function uploadVacationAttachment'))+
+   html.slice(html.indexOf('async function libraryFile('),html.indexOf('const libraryBusy='));
+ const RH_API='https://files.invalid/functions/v1/rh-api',PORTAL_SESSION={token:'old'};
+ const item={id:'abc',arquivo:'biblioteca/abc/doc.pdf',mime:'application/pdf',tamanho:8};
+ let attempts=0,refresh=0,wrong=false;
+ const sandbox={RH_API,PORTAL_SESSION,URL,FormData,crypto,setTimeout,clearTimeout,channel:{postMessage({requestId}){refresh++;this.onmessage({data:{requestId,token:'new'}})}},
+  fetch:async(url,opt)=>{
+   if(url instanceof URL)return new Response('%PDF-1.4',{headers:{'content-type':'application/pdf'}});
+   attempts++;if(opt.headers.Authorization!=='Bearer new')return new Response('',{status:401});
+   return Response.json({url:'https://files.invalid/storage/v1/object/sign/rh-staff-files/'+(wrong?'biblioteca/outro/a.pdf':item.arquivo)});
+  }};
+ vm.runInNewContext(code+'\nrhChannel=channel;',sandbox);
+ const result=await sandbox.libraryFile(item,true);
+ assert.equal(result.size,8);assert.equal(attempts,2);assert.equal(refresh,1);
+ wrong=true;await assert.rejects(sandbox.libraryFile(item,true),/não corresponde/);
+ wrong=false;await assert.rejects(sandbox.libraryFile({...item,tamanho:100},true),/não corresponde/);
+ PORTAL_SESSION.token='old';const before=attempts;
+ await assert.rejects(sandbox.rhApi('/data',{method:'POST',body:'{}'}),/expirou/);
+ assert.equal(attempts,before+1);assert.equal(refresh,1);
+});
