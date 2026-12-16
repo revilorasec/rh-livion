@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.26.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.27.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -463,7 +463,7 @@ test('Auxílio integral até dia 5 e proporcional inclusivo pelo mês real',()=>
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
  const scope={fmtDate:s=>s.slice(0,10).split('-').reverse().join('/'),money:String};
  vm.runInNewContext(html.slice(html.indexOf('function admDates('),html.indexOf('function admWords(')),scope);
- for(const [iso,cents] of [['2026-12-05',20000],['2026-04-06',16667],['2026-12-16',10323],['2026-12-31',645],['2028-02-29',690],['2027-02-28',714]])assert.equal(scope.mealAllowance(iso,20000).cents,cents);
+ for(const [iso,cents] of [['2026-12-05',20000],['2026-12-07',16129],['2026-04-06',16667],['2026-12-16',10323],['2026-12-31',645],['2028-02-29',690],['2027-02-28',714]])assert.equal(scope.mealAllowance(iso,20000).cents,cents);
  assert.equal(scope.mealAllowance('2026-12-16',20000).prazoAux,'15/01/2027');
 });
 
@@ -492,8 +492,27 @@ test('Canal sem login envia protocolo sem identidade e consulta com o mesmo cód
 
 test('Termo de guarda sugerido por atividade e disponível para seleção manual',()=>{
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
- const match=vm.runInNewContext('('+html.slice(html.indexOf('function admEquipment('),html.indexOf('A.admission=async'))+')');
+ const match=vm.runInNewContext('('+html.slice(html.indexOf('function admEquipment('),html.indexOf('async function saveAdmissionDate('))+')');
  for(const role of ['Auxiliar de Logística','Expedição','Almoxarife','Estoquista'])assert.equal(match(false,role),true);
  assert.equal(match(false,'Financeiro'),false);
  assert.equal(match(true,'Técnico em Eletrônica'),true);
+});
+
+test('Admissão obrigatória, gravação única, proteção de data existente e recuperação de falha',async()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const fn=html.slice(html.indexOf('async function saveAdmissionDate('),html.indexOf('A.admission=async'));
+ const dates=html.slice(html.indexOf('function admDates('),html.indexOf('function mealAllowance('));
+ let writes=0,ok=false;
+ const f={id:'test',dataAdmissao:null},env={S:{fichaId:f.id},getF:()=>f,admAllowed:()=>true,PORTAL_SESSION:{token:'demo'},saveDB:async()=>{writes++;return ok},fmtDate:x=>x};
+ vm.runInNewContext(dates+fn,env);
+ for(const bad of ['','2026-02-30'])await assert.rejects(env.saveAdmissionDate(f,bad));
+ assert.equal(writes,0);
+ await assert.rejects(env.saveAdmissionDate(f,'2026-12-07'));assert.equal(f.dataAdmissao,null);
+ ok=true;
+ await env.saveAdmissionDate(f,'2026-12-07');await env.saveAdmissionDate(f,'2026-12-07');
+ await assert.rejects(env.saveAdmissionDate(f,'2026-12-08'));
+ assert.equal(f.dataAdmissao,'2026-12-07');assert.equal(writes,2);
+ assert.ok(!html.includes('auxDate'));
+ assert.ok(html.includes('mealAllowance(e.date.value,'));
+ assert.ok(html.includes('mealAllowance(v.date,'));
 });

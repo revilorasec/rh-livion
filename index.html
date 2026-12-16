@@ -203,6 +203,31 @@ body.portal-embedded .gate .mark{display:none}
 @media(max-width:540px){.cand-actions .btn{white-space:normal}.cand-item .btn{margin-left:0}.cand-row .cand-badges .badge{white-space:normal}}
 
 .salary-modal{max-width:1000px!important}.salary-scroll{overflow-x:auto;margin:12px 0}.salary-table{width:100%;border-collapse:collapse;font-size:.86rem}.salary-table th,.salary-table td{text-align:right;padding:10px;border-bottom:1px solid var(--line);white-space:nowrap}.salary-table th:first-child,.salary-table td:first-child{text-align:left}.salary-table th{background:var(--bg)}.salary-table small{display:block;font-size:.75rem}.salary-complement{background:#fff5d6}.salary-person{display:block;margin-top:6px}.salary-warning{color:#a14d00;font-size:.75rem}.salary-modal select{max-width:180px;padding:8px;border:1px solid var(--line);border-radius:8px}
+#admission-form{width:min(100%,1040px);max-width:1040px!important;padding:0;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+#admission-form .adm-body{padding:20px 24px;overflow:auto;min-height:0}
+#admission-form h3{margin:0 0 5px;font-size:1.2rem}
+#admission-form h4{margin:18px 0 9px;font-size:1rem}
+#admission-form .sub{margin:0 0 6px;font-size:.86rem}
+#admission-form .adm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#admission-form .adm-top{grid-template-columns:minmax(220px,1fr) 2fr;margin:14px 0}
+#admission-form .adm-groups{grid-template-columns:repeat(3,minmax(0,1fr))}
+#admission-form .adm-card{padding:12px 14px;border:1px solid var(--line);border-radius:14px;min-width:0}
+#admission-form .adm-card b{display:block;font-size:.89rem;margin-bottom:6px}
+#admission-form .adm-card label,#admission-form [data-warning]:not([hidden]),#admission-form .adm-confirm{display:flex;align-items:center;gap:8px;font-size:.88rem;padding:5px 0;cursor:pointer}
+#admission-form input[type=checkbox]{width:16px;height:16px;accent-color:var(--brand);flex:none}
+#admission-form .adm-sum{background:#eff6ff;border-color:#d0e5fa;line-height:1.5;font-size:.87rem;color:#264667}
+#admission-form .adm-sum strong{display:block;font-size:1.35rem;color:#113963}
+#admission-form [data-date-note]{display:block;color:var(--mut);margin-top:5px;font-size:.8rem}
+#admission-form .fld select{max-width:none}
+#admission-form .fld textarea{min-height:98px;line-height:1.42}
+#admission-form .fld textarea[rows="2"]{min-height:68px}
+#admission-form [data-review]{margin-top:8px}
+#admission-form [data-info]:not(:empty){border-left:3px solid var(--brand);padding:10px 14px;background:#f6f8fb;white-space:pre-line;font-size:.86rem;line-height:1.6;margin:14px 0 6px}
+#admission-form .adm-footer{padding:12px 24px;border-top:1px solid var(--line)}
+#admission-form .acts{margin:0;justify-content:flex-end}
+#admission-form .acts .btn{flex:0 1 auto;padding:11px 22px}
+#admission-form [role=alert]:not(:empty){color:#a33c16;margin:0 0 8px;font-size:.87rem}
+@media(max-width:740px){#admission-form .adm-grid{grid-template-columns:minmax(0,1fr);gap:8px}#admission-form .adm-body,#admission-form .adm-footer{padding:14px}#admission-form .acts .btn{flex:auto}}
 </style>
 <script src="./livion-appearance.js?v=1" data-app="hr"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"></head>
 <body>
@@ -292,7 +317,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.26.0";
+const APP_VER = "1.27.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1612,6 +1637,20 @@ A.relatos=async()=>{
 function admEquipment(tech,cargo){
  return tech||/\b(estoque|estoquista|almoxarif\w*|logistica|expedicao|transporte|recebimento)\b/i.test(String(cargo).normalize('NFD').replace(/[\u0300-\u036f]/g,''));
 }
+async function saveAdmissionDate(f,date){
+ admDates(date);
+ if(!admAllowed()||!PORTAL_SESSION?.token||getF(S.fichaId)!==f)throw Error('Reabra a ficha para confirmar a admissão.');
+ if(f.dataAdmissao){
+ if(f.dataAdmissao.slice(0,10)!==date)throw Error('A data mudou na ficha. Reabra o cadastro.');
+ return;
+ }
+ if(f.dataDemissao&&date>f.dataDemissao.slice(0,10))throw Error('A admissão deve ser anterior ou igual ao desligamento.');
+ const previous=f.dataAdmissao;
+ f.dataAdmissao=date;
+ try{
+ if(!await saveDB())throw Error('Não foi possível salvar a admissão. Confira o cadastro e tente novamente.');
+ }catch(err){f.dataAdmissao=previous;throw err}
+}
 A.admission=async()=>{
  if(!admAllowed()||document.getElementById('admission-form'))return;
  const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
@@ -1629,47 +1668,83 @@ A.admission=async()=>{
  const cargo=f.cargo+(String(f.nivel??'')?' · Nível '+f.nivel:'');
  const ov=document.createElement('div');ov.className='overlay';
  const field=(k,label,value='',type='text')=>'<div class="fld"><label for="adm-'+k+'">'+label+'</label>'+(type==='area'?'<textarea id="adm-'+k+'" name="'+k+'" required maxlength="550">'+esc(value)+'</textarea>':'<input required id="adm-'+k+'" name="'+k+'" type="'+type+'" maxlength="180" value="'+esc(value)+'">')+'</div>';
- const check=(k,label,on)=>'<label style="display:flex;gap:8px;align-items:center;padding:6px"><input type="checkbox" name="'+k+'" '+(on?'checked':'')+'> '+label+'</label>';
- ov.innerHTML=`<form id="admission-form" class="modal salary-modal"><h3>Gerar documentos de contratação</h3>
+ const initial=String(f.dataAdmissao||'').slice(0,10);
+ const check=(k,label,on)=>'<label><input type="checkbox" name="'+k+'" '+(on?'checked':'')+'> '+label+'</label>';
+ ov.innerHTML=`<form id="admission-form" class="modal salary-modal"><div class="adm-body">
+ <h3>Gerar documentos de contratação</h3>
  <p class="sub">${esc(f.nome)} · ${esc(f.id)} · ${esc(cargo)}</p>
- <p><b>${esc(model.empresa)}</b> · CNPJ ${esc(model.cnpj)}</p>
- ${companies.length>1?'<label><input type="checkbox" required> Confirmo a empregadora indicada acima para este vínculo.</label>':''}
- <div style="margin:12px 0">
- <b>Contratação</b><div style="display:flex;flex-wrap:wrap">${check('c','Contrato de trabalho',true)}${check('g','Regulamento interno',!!model.regulamento)}${check('p','Prorrogação avulsa',false)}</div>
- <b>Benefícios e incentivos</b><div style="display:flex;flex-wrap:wrap">${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}</div>
- <b>Privacidade e responsabilidade</b><div style="display:flex;flex-wrap:wrap">${check('sig','Confidencialidade',!!model.pages.sig)}${check('lgpd','Privacidade e LGPD',!!model.pages.lgpd)}${check('mon','Câmeras e sistemas',!!model.pages.mon)}${check('equip','Equipamentos de clientes',!!model.pages.equip&&admEquipment(tech,f.cargo))}</div>
- <div data-review class="salary-warning" hidden>Antes de colher assinaturas, confira com o RH as finalidades do compartilhamento entre empresas, o uso da biometria e os prazos de guarda.</div></div>
- <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
- ${field('date','Admissão',f.dataAdmissao?.slice(0,10)||salaryTodayUI(),'date')}
+ <p class="sub"><b>${esc(model.empresa)}</b> · CNPJ ${esc(model.cnpj)}</p>
+ ${companies.length>1?'<label class="adm-confirm"><input type="checkbox" required> Confirmo a empregadora indicada para este vínculo.</label>':''}
+ <div class="adm-grid adm-top">
+ <div class="adm-card"><div class="fld"><label for="adm-date">Data de admissão *</label><input required type="date" id="adm-date" name="date" value="${esc(initial)}" ${initial?'readonly':''} aria-describedby="adm-status"></div>
+ <span id="adm-status" data-date-note role="status">${initial?'Data da ficha. Para corrigir, edite o cadastro.':'Obrigatória. Ao sair deste campo, a data será salva na ficha.'}</span></div>
+ <div class="adm-card adm-sum" data-meal aria-live="polite"></div></div>
+ <h4>Documentos do PDF <span class="sub" data-count></span></h4>
+ <div class="adm-grid adm-groups">
+ <div class="adm-card"><b>Contratação</b>${check('c','Contrato de trabalho',true)}${check('g','Regulamento interno',!!model.regulamento)}${check('p','Prorrogação avulsa',false)}</div>
+ <div class="adm-card"><b>Benefícios e incentivos</b>${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}</div>
+ <div class="adm-card"><b>Privacidade e responsabilidade</b>${check('sig','Confidencialidade',!!model.pages.sig)}${check('lgpd','Privacidade e LGPD',!!model.pages.lgpd)}${check('mon','Câmeras e sistemas',!!model.pages.mon)}${check('equip','Equipamentos de clientes',!!model.pages.equip&&admEquipment(tech,f.cargo))}</div></div>
+ <div data-review class="salary-warning" hidden>Antes de colher assinaturas, confira com o RH as finalidades do compartilhamento entre empresas, o uso da biometria e os prazos de guarda.</div>
+ <section data-details><h4>Dados para emissão</h4>
+ <div class="adm-grid">
  <div class="fld"><label for="adm-tipo">Modalidade</label><select name="tipo" id="adm-tipo"><option value="exp">Experiência de 45 dias · prorrogação opcional</option><option value="ind">Prazo indeterminado</option></select></div>
- ${field('cpf','CPF',p.cpf)}${field('endereco','Endereço residencial',p.endereco)}
- ${field('local','Local de trabalho',f.localTrabalho||model.sede)}
+ ${field('cpf','CPF',p.cpf)}
+ ${field('endereco','Endereço residencial',p.endereco,'area')}
+ ${field('local','Local de trabalho',f.localTrabalho||model.sede,'area')}
  ${field('atividades',tech&&!DB.atividadesCargos?.some(x=>x.cargo===f.cargo)?'Atividades principais · sugestão para revisar':'Atividades principais',cargoAtividades(f.cargo)||f.atividades,'area')}
  ${field('jornada','Jornada de trabalho',f.jornada||jornadaAdmissao,'area')}
  <div class="fld"><label for="adm-outros">Outros adicionais ou acordos (opcional)</label><input id="adm-outros" name="outros" maxlength="180" value="${esc(f.adicionais)}" placeholder="Somente o que não consta nos termos"></div>
- ${field('vig','Vigência dos demais termos',f.dataAdmissao?.slice(0,10)||salaryTodayUI(),'date')}
- ${field('auxDate','Início do auxílio-alimentação (padrão: hoje)',salaryTodayUI(),'date')}</div>
- <div class="readonly-note" style="margin:14px 0;white-space:pre-line" data-info></div>
- <label data-warning><input type="checkbox" name="ack"> Conferi o salário da tabela para esta admissão.</label>
- <p class="sub">Os complementos valem só para este PDF. Assinaturas e datas de entrega ficam em branco.</p>
- <div class="acts"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn" type="submit">Baixar PDF</button></div><p role="alert"></p></form>`;
+ ${field('vig','Vigência dos termos de SLA e reparos',initial,'date')}</div>
+ <p class="sub" style="margin-top:8px">Os ajustes desta seção valem apenas para este PDF.</p></section>
+ <div data-info></div>
+ <label data-warning><input type="checkbox" name="ack"> Conferi o salário da tabela para esta admissão.</label></div>
+ <div class="adm-footer"><p role="alert"></p><div class="acts"><button type="button" class="btn ghost" data-close>Cancelar</button><button class="btn" type="submit">Baixar PDF</button></div></div></form>`;
  document.body.appendChild(ov);
  const form=ov.querySelector('form'),e=form.elements,btn=form.querySelector('[type=submit]'),alert=form.querySelector('[role=alert]');
  form.querySelector('[data-close]').onclick=()=>ov.remove();
  const selected=()=>['c','a','s','r','g','sig','lgpd','mon','equip','p'].filter(k=>e[k].checked);
- let manualAux=false;
+ const meal=form.querySelector('[data-meal]'),status=form.querySelector('[data-date-note]'),close=form.querySelector('[data-close]');
+ e.endereco.rows=e.local.rows=2;
+ let pending=null,submitting=false;
+ function persistDate(){
+ if(pending)return pending;
+ const date=e.date.value;
+ if(e.date.readOnly)return saveAdmissionDate(f,date);
+ e.date.readOnly=true;close.disabled=true;status.textContent='Salvando admissão…';
+ pending=saveAdmissionDate(f,date).then(()=>{
+ status.textContent='Admissão salva na ficha.';
+ render();
+ }).catch(err=>{
+ e.date.readOnly=false;status.textContent='Data não salva. Confira e tente novamente.';
+ throw err;
+ }).finally(()=>{pending=null;close.disabled=submitting});
+ return pending;
+ }
+ e.date.onblur=ev=>{
+ if(ev.relatedTarget===close||!e.date.value||e.date.readOnly||!e.date.validity.valid)return;
+ persistDate().catch(err=>alert.textContent=err.message);
+ };
  function refresh(){
  const keys=selected(),contract=e.c.checked,extend=e.p.checked,benefits=e.a.checked||e.s.checked||e.r.checked;
- for(const [k,show] of Object.entries({date:contract||extend||benefits,cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:e.s.checked||e.r.checked,auxDate:e.a.checked})){
+ for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:e.s.checked||e.r.checked})){
  e[k].disabled=!show;e[k].parentElement.style.display=show?'':'none';
  }
  btn.disabled=true;e.ack.checked=false;e.ack.required=false;e.ack.parentElement.hidden=true;
  const info=form.querySelector('[data-info]');info.textContent='';alert.textContent='';
+ form.querySelector('[data-details]').hidden=!(contract||extend||e.s.checked||e.r.checked);
+ form.querySelector('[data-count]').textContent='· '+keys.length+(keys.length===1?' selecionado':' selecionados');
+ meal.hidden=!e.a.checked;meal.textContent='Informe a admissão para calcular o primeiro auxílio-alimentação.';
  try{
  form.querySelector('[data-review]').hidden=!(e.lgpd.checked||e.mon.checked);
  if(!keys.length)throw Error('Selecione um documento.');
  if(keys.some(k=>!model.pages[k]?.length))throw Error('Modelo indisponível. Atualize o RH ou desmarque o documento.');
- const d=admDates(e.date.disabled?salaryTodayUI():e.date.value),notes=[];
+ if(!e.date.value)throw Error('Informe a data de admissão para gerar o PDF.');
+ const d=admDates(e.date.value),notes=[];
+ if(e.a.checked){
+ if(!model.auxilioProporcional)throw Error('Atualize a página para carregar o modelo de alimentação.');
+ const a=mealAllowance(e.date.value,model.auxilioProporcional.monthly);
+ meal.innerHTML='<b>Primeiro auxílio-alimentação</b><strong>'+esc(a.valorAux)+'</strong>'+esc(a.inicioAux+' a '+a.fimAux+' · crédito até '+a.prazoAux)+'<br>'+esc(a.contaAux);
+ }
  if(e.g.checked){
  if(!model.regulamento)throw Error('Regulamento indisponível na biblioteca do RH.');
  notes.push('Regulamento interno · '+model.regulamento.version+' · emissão em '+fmtDate(salaryTodayUI()));
@@ -1684,44 +1759,40 @@ A.admission=async()=>{
  if(e.tipo.value==='exp')notes.push('Fim dos 45 dias: '+d.fim+'. A prorrogação exige acordo separado.');
  }
  if(extend)notes.push('Prorrogação de '+d.inicio+' até '+d.final+'. Assinar apenas mediante acordo antes de '+d.fim+'.');
- if(e.a.checked){
-   if(!model.auxilioProporcional)throw Error('Atualize a página para carregar o modelo de alimentação.');
-   const a=mealAllowance(e.auxDate.value,model.auxilioProporcional.monthly);
-   notes.push('Alimentação de '+a.inicioAux+' a '+a.fimAux+' · crédito até '+a.prazoAux,a.contaAux);
-   if(e.date.value!==e.auxDate.value)notes.push('O início do auxílio difere da admissão. Para reemitir o termo original, ajuste a data do auxílio.');
- }
  if(extras.some(k=>e[k].checked))notes.push('Termos adicionais · emissão em '+fmtDate(salaryTodayUI()));
  if(e.s.checked)notes.push('Primeiro mês de apuração do SLA: '+d.corte);
  if(e.r.checked)notes.push('Reparos e reparabilidade: '+d.mes);
  info.textContent=notes.join('\n');btn.disabled=false;
  }catch(err){alert.textContent=err.message}
  }
- for(const k of ['c','a','s','r','g','sig','lgpd','mon','equip','p','date','tipo','auxDate'])e[k].onchange=()=>{
+ for(const k of ['c','a','s','r','g','sig','lgpd','mon','equip','p','tipo'])e[k].onchange=()=>{
  if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r','g','sig','lgpd','mon','equip'])e[x].checked=false;
  if(['c','a','s','r','g','sig','lgpd','mon','equip'].includes(k)&&e[k].checked)e.p.checked=false;
- if(k==='auxDate')manualAux=true;
- if(k==='date'){e.vig.value=e.date.value;if(!manualAux)e.auxDate.value=salaryTodayUI();}
+
  refresh();
  };
+ e.date.oninput=e.date.onchange=()=>{e.vig.value=e.date.value;refresh()};
  refresh();
  form.onsubmit=async ev=>{
- ev.preventDefault();if(btn.disabled||!admAllowed())return;
+ ev.preventDefault();if(btn.disabled||submitting||!admAllowed())return;
+ submitting=true;close.disabled=true;form.inert=true;
  btn.disabled=true;alert.textContent='';
  try{
- if(e.a.checked&&!manualAux&&e.auxDate.value!==salaryTodayUI()){e.auxDate.value=salaryTodayUI();refresh();alert.textContent='A data mudou. Confira a nova prévia antes de baixar.';return;}
  const v=Object.fromEntries([...new FormData(form)].map(([k,x])=>[k,x.trim()]));
  for(const field of form.querySelectorAll('input[required]:enabled,textarea:enabled'))if(!field.value.trim())throw Error('Preencha '+field.labels[0].textContent);
  if(v.cpf){const n=v.cpf.replace(/\D/g,'');if(n.length!==11||/^(\d)\1+$/.test(n)||![9,10].every(i=>[...n.slice(0,i)].reduce((a,b,j)=>a+Number(b)*(i+1-j),0)*10%11%10===Number(n[i])))throw Error('Confira o CPF antes de emitir.');v.cpf=n.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4')}
- if(e.date.disabled)v.date=salaryTodayUI();
+ await persistDate();
+ if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f||f.dataAdmissao?.slice(0,10)!==v.date)throw Error("Confira a admissão na ficha antes de baixar.");
  Object.assign(v,admDates(v.date),{emissao:fmtDate(salaryTodayUI()),canal:"RH",extras:admExtras(v),id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
- if(v.a)Object.assign(v,mealAllowance(v.auxDate,model.auxilioProporcional.monthly));
+ if(v.a)Object.assign(v,mealAllowance(v.date,model.auxilioProporcional.monthly));
  if(v.c){const rate=admRate(DB,f,v.date,model.empresa);v.salario=money(rate.amount);v.extenso=admWords(rate.amount)}
  const keys=selected(),PDF=await admLib();
  if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
  const pdf=admPDF(PDF,model,v,keys);
- pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+(keys.length===1&&v.a?v.auxDate:v.date)+'.pdf');
+ pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+v.date+'.pdf');
  ov.remove();toast('PDF gerado.');
  }catch(err){alert.textContent=err.message;btn.disabled=false}
+ finally{submitting=false;close.disabled=false;form.inert=false}
  };
  }catch(err){toast(err.message)}
 };
