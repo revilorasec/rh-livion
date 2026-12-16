@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.24.4";
+const APP_VER = "1.25.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1339,6 +1339,7 @@ function vMais(){
   return `
   <div class="h1">Mais opções</div>
   <div class="sub">Ferramentas e configurações</div>
+  <div class="card"><a href="./canal.html" target="_blank" rel="noreferrer">Canal de ética · enviar ou consultar relato</a> <button class="btn sm" onclick="A.relatos()">Relatos reservados · apuração</button></div>
   <div class="grid">
     <div class="card rowitem" style="cursor:pointer;border-bottom:none" onclick="A.exportar()">${ICONS.xls}<div class="inf"><b>Exportar Excel</b><span>Baixa uma planilha com todos os dados</span></div></div>
     <div class="card rowitem" style="cursor:pointer;border-bottom:none" onclick="A.abrirPasta()">${ICONS.cloud}<div class="inf"><b>Abrir pasta no OneDrive</b><span>Ver arquivos, fotos e backups</span></div></div>
@@ -1508,6 +1509,18 @@ function admPDF(PDF,model,values,keys){
  let y=121;
  function block(item){
  if(item.exp){(values.tipo==='exp'?item.exp:item.ind).forEach(block);return}
+ if(item.qr){
+ const bits=model.regulamento.qr,url='https://revilorasec.github.io/rh-livion/canal.html';
+ if(draw){
+ pdf.setFillColor(navy);
+ for(let i=0;i<bits.length;i++)if(bits[i]==='1')pdf.rect(49+i%37*2.1,y+Math.floor(i/37)*2.1,2.15,2.15,'F');
+ text('Canal de ética sem identificação e sem login',142,y+13,11,true,blue);
+ text('Escolha o destinatário, descreva os fatos e guarde o protocolo.',142,y+30,10);
+ text('Evite detalhes que identifiquem você. A hospedagem pode registrar',142,y+44,10);
+ text('dados técnicos de acesso. Abra pelo QR Code ou pelo endereço abaixo.',142,y+57,10);
+ pdf.setTextColor(blue).setFontSize(10).textWithLink(url,142,y+73,{url});
+ }
+ y+=97;return}
  if(item.sign){
  y+=7;
  if(draw){
@@ -1537,7 +1550,7 @@ function admPDF(PDF,model,values,keys){
  if(layout(size,false)>800)throw Error('Texto muito longo em '+title+'. Revise os campos para caber na página.');
  layout(size,true);
  pdf.setLineWidth(.5).setDrawColor('#BCD0DF').line(40,809,555,809);
- text(model.cnpj+'   •   Modelo '+model.v+'   •   '+values.id,40,825,8);
+ text(model.cnpj+'   •   Modelo '+(key==='g'?model.regulamento.version:model.v)+'   •   '+values.id,40,825,8);
  text((idx+1)+' / '+pages.length,555,825,8,true,blue,'right');
  });
  }
@@ -1563,11 +1576,45 @@ async function admLib(){
  });
  return window.jspdf.jsPDF;
 }
+A.relatos=async()=>{
+ if(document.getElementById('relatos-rh'))return;
+ const session=PORTAL_SESSION;
+ const request=async data=>{
+ if(!session?.token||session!==PORTAL_SESSION)throw Error(rhExpired);
+ const r=await fetch(RH_API.replace(/rh-api$/,'rh-relatos'),{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.token},body:JSON.stringify(data),cache:'no-store',credentials:'omit'});
+ if(r.status===403)throw Error('Acesso restrito aos responsáveis pela apuração. Confira a sessão.');
+ if(!r.ok||session!==PORTAL_SESSION)throw Error('Não foi possível acessar os relatos.');
+ return r.json();
+ };
+ try{
+ const {rows}=await request({op:'listar'});
+ if(document.getElementById('relatos-rh')||session!==PORTAL_SESSION)return;
+ const ov=document.createElement('div');ov.className='overlay';ov.id='relatos-rh';
+ ov.innerHTML='<div class="modal salary-modal"><button class="btn ghost" style="float:right">Fechar</button><h3>Relatos reservados</h3><p class="sub">'+(rows.length?'Primeiro retorno em até 5 dias úteis. A resposta substitui a anterior e fica disponível pelo protocolo. Evite dados pessoais.':'Nenhum relato destinado a você.')+'</p></div>';
+ ov.querySelector('button').onclick=()=>ov.remove();
+ for(const row of rows){
+ const form=document.createElement('form');form.className='card';
+ form.innerHTML='<b>'+esc(new Date(row.criado_em).toLocaleString('pt-BR'))+' · '+esc(row.situacao)+'</b><p style="white-space:pre-wrap;overflow-wrap:anywhere"></p><label>Resposta pelo protocolo<textarea required rows="4" maxlength="3500" style="width:100%"></textarea></label><select aria-label="Situação"><option>Em apuração</option><option>Concluído</option></select> <button class="btn sm">Salvar resposta</button>';
+ form.querySelector('p').textContent=row.relato;
+ const area=form.querySelector('textarea'),status=form.querySelector('select'),button=form.querySelector('button');
+ area.value=row.retorno||'';if(row.situacao==='Concluído')status.value=row.situacao;
+ form.onsubmit=async ev=>{
+ ev.preventDefault();if(button.disabled||!area.value.trim())return;
+ button.disabled=true;
+ try{await request({op:'responder',id:row.protocolo_hash,status:status.value,message:area.value});form.querySelector('b').textContent=new Date(row.criado_em).toLocaleString('pt-BR')+' · '+status.value;toast('Resposta disponível pelo protocolo.')}
+ catch(err){toast(err.message)}finally{button.disabled=false}
+ };
+ ov.firstChild.appendChild(form);
+ }
+ document.body.appendChild(ov);
+ }catch(err){toast(err.message)}
+};
 A.admission=async()=>{
  if(!admAllowed()||document.getElementById('admission-form'))return;
  const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
  try{
  const model=(await rhApi('/library')).library.admissaoV1;
+ if(model?.regulamento)model.pages.g=model.regulamento.pages;
  if(model?.auxilioProporcional){model.pages.a=[model.auxilioProporcional.page];model.v='16.12.2026 · 05';}
  if(!model?.pages)throw Error('Modelo de contratação indisponível na biblioteca do RH.');
  if(!admAllowed()||getF(S.fichaId)!==f||document.getElementById('admission-form'))return;
@@ -1582,7 +1629,7 @@ A.admission=async()=>{
  <p class="sub">${esc(f.nome)} · ${esc(f.id)} · ${esc(cargo)}</p>
  <p><b>${esc(model.empresa)}</b> · CNPJ ${esc(model.cnpj)}</p>
  ${companies.length>1?'<label><input type="checkbox" required> Confirmo a empregadora indicada acima para este vínculo.</label>':''}
- <div style="display:flex;flex-wrap:wrap;margin:12px 0">${check('c','Contrato de trabalho',true)}${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}${check('p','Prorrogação avulsa',false)}</div>
+ <div style="display:flex;flex-wrap:wrap;margin:12px 0">${check('c','Contrato de trabalho',true)}${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}${check('g','Regulamento interno',!!model.regulamento)}${check('p','Prorrogação avulsa',false)}</div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
  ${field('date','Admissão',f.dataAdmissao?.slice(0,10)||salaryTodayUI(),'date')}
  <div class="fld"><label for="adm-tipo">Modalidade</label><select name="tipo" id="adm-tipo"><option value="exp">Experiência de 45 dias · prorrogação opcional</option><option value="ind">Prazo indeterminado</option></select></div>
@@ -1600,18 +1647,22 @@ A.admission=async()=>{
  document.body.appendChild(ov);
  const form=ov.querySelector('form'),e=form.elements,btn=form.querySelector('[type=submit]'),alert=form.querySelector('[role=alert]');
  form.querySelector('[data-close]').onclick=()=>ov.remove();
- const selected=()=>['c','a','s','r','p'].filter(k=>e[k].checked);
+ const selected=()=>['c','a','s','r','g','p'].filter(k=>e[k].checked);
  let manualAux=false;
  function refresh(){
  const keys=selected(),contract=e.c.checked,extend=e.p.checked,benefits=e.a.checked||e.s.checked||e.r.checked;
- for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:e.s.checked||e.r.checked,auxDate:e.a.checked})){
+ for(const [k,show] of Object.entries({date:contract||extend||benefits,cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:e.s.checked||e.r.checked,auxDate:e.a.checked})){
  e[k].disabled=!show;e[k].parentElement.style.display=show?'':'none';
  }
  btn.disabled=true;e.ack.checked=false;e.ack.required=false;e.ack.parentElement.hidden=true;
  const info=form.querySelector('[data-info]');info.textContent='';alert.textContent='';
  try{
  if(!keys.length)throw Error('Selecione um documento.');
- const d=admDates(e.date.value),notes=[];
+ const d=admDates(e.date.disabled?salaryTodayUI():e.date.value),notes=[];
+ if(e.g.checked){
+ if(!model.regulamento)throw Error('Regulamento indisponível na biblioteca do RH.');
+ notes.push('Regulamento interno · '+model.regulamento.version+' · emissão em '+fmtDate(salaryTodayUI()));
+ }
  if(contract){
  const rate=admRate(DB,f,e.date.value,model.empresa);
  if(!(rate.amount>0))throw Error('Confira o salário em Cargos e o nível do funcionário. Não há um valor único para este vínculo.');
@@ -1633,9 +1684,9 @@ A.admission=async()=>{
  info.textContent=notes.join('\n');btn.disabled=false;
  }catch(err){alert.textContent=err.message}
  }
- for(const k of ['c','a','s','r','p','date','tipo','auxDate'])e[k].onchange=()=>{
- if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r'])e[x].checked=false;
- if(['c','a','s','r'].includes(k)&&e[k].checked)e.p.checked=false;
+ for(const k of ['c','a','s','r','g','p','date','tipo','auxDate'])e[k].onchange=()=>{
+ if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r','g'])e[x].checked=false;
+ if(['c','a','s','r','g'].includes(k)&&e[k].checked)e.p.checked=false;
  if(k==='auxDate')manualAux=true;
  if(k==='date'){e.vig.value=e.date.value;if(!manualAux)e.auxDate.value=salaryTodayUI();}
  refresh();
@@ -1649,13 +1700,14 @@ A.admission=async()=>{
  const v=Object.fromEntries([...new FormData(form)].map(([k,x])=>[k,x.trim()]));
  for(const field of form.querySelectorAll('input[required]:enabled,textarea:enabled'))if(!field.value.trim())throw Error('Preencha '+field.labels[0].textContent);
  if(v.cpf){const n=v.cpf.replace(/\D/g,'');if(n.length!==11||/^(\d)\1+$/.test(n)||![9,10].every(i=>[...n.slice(0,i)].reduce((a,b,j)=>a+Number(b)*(i+1-j),0)*10%11%10===Number(n[i])))throw Error('Confira o CPF antes de emitir.');v.cpf=n.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4')}
- Object.assign(v,admDates(v.date),{canal:"RH",extras:admExtras(v),id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
+ if(e.date.disabled)v.date=salaryTodayUI();
+ Object.assign(v,admDates(v.date),{emissao:fmtDate(salaryTodayUI()),canal:"RH",extras:admExtras(v),id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
  if(v.a)Object.assign(v,mealAllowance(v.auxDate,model.auxilioProporcional.monthly));
  if(v.c){const rate=admRate(DB,f,v.date,model.empresa);v.salario=money(rate.amount);v.extenso=admWords(rate.amount)}
  const keys=selected(),PDF=await admLib();
  if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
  const pdf=admPDF(PDF,model,v,keys);
- pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+(keys.length===1&&v.a?v.auxDate:v.date)+'.pdf');
+ pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+(keys.length===1&&v.a?v.auxDate:v.date)+'.pdf');
  ov.remove();toast('PDF gerado.');
  }catch(err){alert.textContent=err.message;btn.disabled=false}
  };
