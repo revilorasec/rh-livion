@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.24.2"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.24.3"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -450,11 +450,19 @@ test('Níveis na ficha usam empresa, nível zero e salário da tabela sem altera
  assert.equal(scope.employeeLevelRows(rows,'T','Outra, RH')[1].ambiguous,true);
 });
 
-test('Alimentação distingue mês de direito e prazo do crédito na virada do ano',()=>{
+test('Corte do SLA na virada do ano',()=>{
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
  const scope={fmtDate:s=>s.slice(0,10).split('-').reverse().join('/')};
  vm.runInNewContext(html.slice(html.indexOf('function admDates('),html.indexOf('function admWords(')),scope);
  for(const [dia,mes,prazo] of [['2023-10-02','novembro de 2023','15/12/2023'],['2023-10-05','novembro de 2023','15/12/2023'],['2023-10-06','dezembro de 2023','15/01/2024'],['2026-12-31','fevereiro de 2027','15/03/2027']]){
  const d=scope.admDates(dia);assert.equal(d.corte,mes);assert.equal(d.credito,prazo);
  }
+});
+
+test('Auxílio integral até dia 5 e proporcional inclusivo pelo mês real',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const scope={fmtDate:s=>s.slice(0,10).split('-').reverse().join('/'),money:String};
+ vm.runInNewContext(html.slice(html.indexOf('function admDates('),html.indexOf('function admWords(')),scope);
+ for(const [iso,cents] of [['2026-12-05',20000],['2026-04-06',16667],['2026-12-16',10323],['2026-12-31',645],['2028-02-29',690],['2027-02-28',714]])assert.equal(scope.mealAllowance(iso,20000).cents,cents);
+ assert.equal(scope.mealAllowance('2026-12-16',20000).prazoAux,'15/01/2027');
 });

@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.24.2";
+const APP_VER = "1.24.3";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1456,6 +1456,18 @@ function admDates(date){
    faixa:early?'entre os dias 1º e 5':'após o dia 5',corte:early?cedo:tarde,credito:early?creditoCedo:creditoTarde,
    fim:plus(44),inicio:plus(45),final:plus(89)};
 }
+function mealAllowance(iso,monthly){
+ const dates=admDates(iso),d=new Date(iso),day=d.getUTCDate();
+ const at=(n)=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,n));
+ const days=at(0).getUTCDate(),remaining=days-day+1;
+ if(!Number.isSafeInteger(monthly)||monthly<=0)throw Error('Verifique o valor mensal do auxílio.');
+ const cents=day<=5?monthly:Math.round(monthly*remaining/days);
+ const mensalAux=money(monthly/100),valorAux=money(cents/100);
+ return {cents,days,remaining,mensalAux,valorAux,inicioAux:dates.data,mesAux:dates.mes,
+ fimAux:fmtDate(at(0).toISOString()),prazoAux:fmtDate(at(15).toISOString()),
+ contaAux:day<=5?'Como o início foi até o dia 5, você recebe o valor integral de '+mensalAux+'.':
+ 'Cálculo proporcional: '+mensalAux+' × '+remaining+(remaining===1?' dia':' dias')+' ÷ '+days+' dias do mês = '+valorAux+'.'};
+}
 function admWords(value){
  const cents=Math.round(value*100);
  if(!Number.isSafeInteger(cents)||cents<=0||cents>=100000000)throw Error('Confira o salário do cargo e nível.');
@@ -1551,7 +1563,7 @@ A.admission=async()=>{
  const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
  try{
  const model=(await rhApi('/library')).library.admissaoV1;
- if(model?.alimentacaoV2){model.pages.a=[model.alimentacaoV2];model.v='16.12.2026 · 03';}
+ if(model?.auxilioProporcional){model.pages.a=[model.auxilioProporcional.page];model.v='16.12.2026 · 04';}
  if(!model?.pages)throw Error('Modelo de contratação indisponível na biblioteca do RH.');
  if(!admAllowed()||getF(S.fichaId)!==f||document.getElementById('admission-form'))return;
  const companies=String(f.empresa||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -1567,14 +1579,15 @@ A.admission=async()=>{
  ${companies.length>1?'<label><input type="checkbox" required> Confirmo a empregadora indicada acima para este vínculo.</label>':''}
  <div style="display:flex;flex-wrap:wrap;margin:12px 0">${check('c','Contrato de trabalho',true)}${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}${check('p','Prorrogação avulsa',false)}</div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
- ${field('date','Admissão',f.dataAdmissao?.slice(0,10),'date')}
+ ${field('date','Admissão',f.dataAdmissao?.slice(0,10)||salaryTodayUI(),'date')}
  <div class="fld"><label for="adm-tipo">Modalidade</label><select name="tipo" id="adm-tipo"><option value="exp">Experiência de 45 dias · prorrogação opcional</option><option value="ind">Prazo indeterminado</option></select></div>
  ${field('cpf','CPF',p.cpf)}${field('endereco','Endereço residencial',p.endereco)}
  ${field('local','Local de trabalho',f.localTrabalho||model.sede)}
  ${field('atividades',tech&&!DB.atividadesCargos?.some(x=>x.cargo===f.cargo)?'Atividades principais · sugestão para revisar':'Atividades principais',cargoAtividades(f.cargo)||f.atividades,'area')}
  ${field('jornada','Jornada de trabalho',f.jornada||jornadaAdmissao,'area')}
  <div class="fld"><label for="adm-outros">Outros adicionais ou acordos (opcional)</label><input id="adm-outros" name="outros" maxlength="180" value="${esc(f.adicionais)}" placeholder="Somente o que não consta nos termos"></div>
- ${field('vig','Vigência dos termos',f.dataAdmissao?.slice(0,10),'date')}</div>
+ ${field('vig','Vigência dos demais termos',f.dataAdmissao?.slice(0,10)||salaryTodayUI(),'date')}
+ ${field('auxDate','Início do auxílio-alimentação (padrão: hoje)',salaryTodayUI(),'date')}</div>
  <div class="readonly-note" style="margin:14px 0;white-space:pre-line" data-info></div>
  <label data-warning><input type="checkbox" name="ack"> Conferi o salário da tabela para esta admissão.</label>
  <p class="sub">Os complementos valem só para este PDF. Assinaturas e datas de entrega ficam em branco.</p>
@@ -1583,9 +1596,10 @@ A.admission=async()=>{
  const form=ov.querySelector('form'),e=form.elements,btn=form.querySelector('[type=submit]'),alert=form.querySelector('[role=alert]');
  form.querySelector('[data-close]').onclick=()=>ov.remove();
  const selected=()=>['c','a','s','r','p'].filter(k=>e[k].checked);
+ let manualAux=false;
  function refresh(){
  const keys=selected(),contract=e.c.checked,extend=e.p.checked,benefits=e.a.checked||e.s.checked||e.r.checked;
- for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:benefits})){
+ for(const [k,show] of Object.entries({cpf:contract||extend,endereco:contract,tipo:contract,local:contract,atividades:contract,jornada:contract,outros:contract,vig:e.s.checked||e.r.checked,auxDate:e.a.checked})){
  e[k].disabled=!show;e[k].parentElement.style.display=show?'':'none';
  }
  btn.disabled=true;e.ack.checked=false;e.ack.required=false;e.ack.parentElement.hidden=true;
@@ -1603,16 +1617,22 @@ A.admission=async()=>{
  if(e.tipo.value==='exp')notes.push('Fim dos 45 dias: '+d.fim+'. A prorrogação exige acordo separado.');
  }
  if(extend)notes.push('Prorrogação de '+d.inicio+' até '+d.final+'. Assinar apenas mediante acordo antes de '+d.fim+'.');
- if(e.a.checked)notes.push('Alimentação: primeiro mês de benefício em '+d.corte+' · crédito até '+d.credito);
+ if(e.a.checked){
+   if(!model.auxilioProporcional)throw Error('Atualize a página para carregar o modelo de alimentação.');
+   const a=mealAllowance(e.auxDate.value,model.auxilioProporcional.monthly);
+   notes.push('Alimentação de '+a.inicioAux+' a '+a.fimAux+' · crédito até '+a.prazoAux,a.contaAux);
+   if(e.date.value!==e.auxDate.value)notes.push('O início do auxílio difere da admissão. Para reemitir o termo original, ajuste a data do auxílio.');
+ }
  if(e.s.checked)notes.push('Primeiro mês de apuração do SLA: '+d.corte);
  if(e.r.checked)notes.push('Reparos e reparabilidade: '+d.mes);
  info.textContent=notes.join('\n');btn.disabled=false;
  }catch(err){alert.textContent=err.message}
  }
- for(const k of ['c','a','s','r','p','date','tipo'])e[k].onchange=()=>{
+ for(const k of ['c','a','s','r','p','date','tipo','auxDate'])e[k].onchange=()=>{
  if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r'])e[x].checked=false;
  if(['c','a','s','r'].includes(k)&&e[k].checked)e.p.checked=false;
- if(k==='date')e.vig.value=e.date.value;
+ if(k==='auxDate')manualAux=true;
+ if(k==='date'){e.vig.value=e.date.value;if(!manualAux)e.auxDate.value=salaryTodayUI();}
  refresh();
  };
  refresh();
@@ -1620,15 +1640,17 @@ A.admission=async()=>{
  ev.preventDefault();if(btn.disabled||!admAllowed())return;
  btn.disabled=true;alert.textContent='';
  try{
+ if(e.a.checked&&!manualAux&&e.auxDate.value!==salaryTodayUI()){e.auxDate.value=salaryTodayUI();refresh();alert.textContent='A data mudou. Confira a nova prévia antes de baixar.';return;}
  const v=Object.fromEntries([...new FormData(form)].map(([k,x])=>[k,x.trim()]));
  for(const field of form.querySelectorAll('input[required]:enabled,textarea:enabled'))if(!field.value.trim())throw Error('Preencha '+field.labels[0].textContent);
  if(v.cpf){const n=v.cpf.replace(/\D/g,'');if(n.length!==11||/^(\d)\1+$/.test(n)||![9,10].every(i=>[...n.slice(0,i)].reduce((a,b,j)=>a+Number(b)*(i+1-j),0)*10%11%10===Number(n[i])))throw Error('Confira o CPF antes de emitir.');v.cpf=n.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4')}
  Object.assign(v,admDates(v.date),{canal:"RH",extras:admExtras(v),id:f.id,nome:f.nome,cargo,vigencia:fmtDate(v.vig)});
+ if(v.a)Object.assign(v,mealAllowance(v.auxDate,model.auxilioProporcional.monthly));
  if(v.c){const rate=admRate(DB,f,v.date,model.empresa);v.salario=money(rate.amount);v.extenso=admWords(rate.amount)}
  const keys=selected(),PDF=await admLib();
  if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
  const pdf=admPDF(PDF,model,v,keys);
- pdf.save((keys.length===1?model.pages[keys[0]][0]:'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+v.date+'.pdf');
+ pdf.save((keys.length===1?model.pages[keys[0]][0]:'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+(keys.length===1&&v.a?v.auxDate:v.date)+'.pdf');
  ov.remove();toast('PDF gerado.');
  }catch(err){alert.textContent=err.message;btn.disabled=false}
  };
