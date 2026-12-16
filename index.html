@@ -438,7 +438,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.28.0";
+const APP_VER = "1.28.1";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1533,7 +1533,7 @@ function vMais(){
   <div class="h1">Mais opções</div>
   <div class="sub">Ferramentas e configurações</div>
   <div class="more-mobile">${NAV.filter(n=>["tabela","mapa","proj","cargos","library"].includes(n.v)&&(n.v!=="library"||canUseLibrary())).map(n=>`<button class="btn" onclick="go('${n.v}')">${ICONS[n.ic]}${n.l}</button>`).join('')}</div>
-  <div class="card"><a href="./canal.html" target="_blank" rel="noreferrer">Canal de ética · enviar ou consultar relato</a> <button class="btn sm" onclick="A.relatos()">Relatos reservados · apuração</button></div>
+  <div class="card"><a href="https://portal.livionsolutions.com.br/canaldedenuncias.html" target="_blank" rel="noreferrer">Canal de denúncias · enviar ou consultar relato</a> <button class="btn sm" onclick="A.relatos()">Relatos reservados · apuração</button></div>
   <div class="grid">
     <div class="card rowitem" style="cursor:pointer;border-bottom:none" onclick="A.exportar()">${ICONS.xls}<div class="inf"><b>Exportar Excel</b><span>Baixa uma planilha com todos os dados</span></div></div>
     <div class="card rowitem" style="cursor:pointer;border-bottom:none" onclick="A.abrirPasta()">${ICONS.cloud}<div class="inf"><b>Abrir pasta no OneDrive</b><span>Ver arquivos, fotos e backups</span></div></div>
@@ -1820,11 +1820,11 @@ function admPDF(PDF,model,values,keys){
  function block(item){
  if(item.exp){(values.tipo==='exp'?item.exp:item.ind).forEach(block);return}
  if(item.qr){
- const bits=model.regulamento.qr,url='https://revilorasec.github.io/rh-livion/canal.html';
+ const bits=model.regulamento.qr,url='https://portal.livionsolutions.com.br/canaldedenuncias.html';
  if(draw){
  pdf.setFillColor(navy);
  for(let i=0;i<bits.length;i++)if(bits[i]==='1')pdf.rect(49+i%37*2.1,y+Math.floor(i/37)*2.1,2.15,2.15,'F');
- text('Canal de ética sem identificação e sem login',142,y+13,11,true,blue);
+ text('Canal de denúncias sem identificação e sem login',142,y+13,11,true,blue);
  text('Escolha o destinatário, descreva os fatos e guarde o protocolo.',142,y+30,10);
  text('Evite detalhes que identifiquem você. A hospedagem pode registrar',142,y+44,10);
  text('dados técnicos de acesso. Abra pelo QR Code ou pelo endereço abaixo.',142,y+57,10);
@@ -1906,6 +1906,7 @@ A.relatos=async()=>{
  const form=document.createElement('form');form.className='card';
  form.innerHTML='<b>'+esc(new Date(row.criado_em).toLocaleString('pt-BR'))+' · '+esc(row.situacao)+'</b><p style="white-space:pre-wrap;overflow-wrap:anywhere"></p><label>Resposta pelo protocolo<textarea required rows="4" maxlength="3500" style="width:100%"></textarea></label><select aria-label="Situação"><option>Em apuração</option><option>Concluído</option></select> <button class="btn sm">Salvar resposta</button>';
  form.querySelector('p').textContent=row.relato;
+ if(row.envio_email){const notice=document.createElement('small');notice.textContent=row.envio_email==='aceito'?'Envio aceito pelo serviço de e-mail.':'E-mail não confirmado. Responda pelo protocolo.';form.querySelector('b').after(document.createElement('br'),notice)}
  const area=form.querySelector('textarea'),status=form.querySelector('select'),button=form.querySelector('button');
  area.value=row.retorno||'';if(row.situacao==='Concluído')status.value=row.situacao;
  form.onsubmit=async ev=>{

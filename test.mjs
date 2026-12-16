@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.1"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -481,14 +481,12 @@ test('Regulamento tem emissão própria, integra o pacote e fica fora da prorrog
  assert.ok(html.includes('emissao:fmtDate(salaryTodayUI())'));
  assert.ok(html.includes('model.pages[keys[0]][0][0]'));
 });
-test('Canal sem login envia protocolo sem identidade e consulta com o mesmo código',async()=>{
- const html=readFileSync(new URL('./canal.html',import.meta.url),'utf8');
- const calls=[],forms=['send','check'].map(id=>({id,querySelector:()=>({}),nextElementSibling:{},reset(){}}));
- const code='a'.repeat(32);
- vm.runInNewContext(html.split('<script>')[1].split('</script>')[0],{document:{forms},crypto:{randomUUID:()=>code},FormData:class{constructor(form){return Object.entries(form.id==='send'?{message:'Mensagem de teste',route:'independente'}:{code})}},fetch:async(_,args)=>{assert.equal(args.credentials,'omit');calls.push(JSON.parse(args.body));return {ok:true,json:async()=>({situacao:'Recebido'})}}});
- for(const form of forms)await form.onsubmit({preventDefault(){}});
- assert.deepEqual(calls,[{message:'Mensagem de teste',route:'independente',op:'enviar',code},{op:'consultar',code}]);
- assert.ok(forms[0].nextElementSibling.textContent.includes(code));
+test('QR, menu e endereço antigo levam ao canal oficial da Livion',()=>{
+ const url='https://portal.livionsolutions.com.br/canaldedenuncias.html';
+ for(const path of ['index.html','canal.html']){
+ const html=readFileSync(new URL('./'+path,import.meta.url),'utf8');
+ assert.ok(html.includes(url));assert.ok(!html.includes('github.io/rh-livion/canal.html'));
+ }
 });
 
 test('Termo de guarda sugerido por atividade e disponível para seleção manual',()=>{
