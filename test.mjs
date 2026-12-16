@@ -573,7 +573,7 @@ test('PDF de admissão mantém os parágrafos visíveis e corrige a pontuação 
   return instance;
  }
  const model={empresa:'Empresa Teste',cnpj:'00.000.000/0000-00',local:'Cidade Teste',v:'Teste',
-  pages:{c:[['Contrato',{h:'1 Identificação'},'Endereço: Rua de Teste\nCEP:12345-678','Admissão: 16/12/2026 • Técnico em Eletrônica\nLocal de trabalho: Rua de Teste, 68, CEP 12345-678\nAtividades principais: {atividades}','{extenso}',{sign:true}]]}};
+  pages:{c:[['Contrato',{h:'1 Identificação'},'Endereço: Rua de Teste\nCEP:12345-678','Admissão: 16/12/2026 • Técnico em Eletrônica\nLocal de trabalho: Rua de Teste, 68, CEP 12345-678\nAtividades principais: {atividades}','{extenso}\nTermos anexos, conforme o contrato.',{sign:true}]]}};
  const pdf=ctx.admPDF(PDF,model,{id:'TESTE',tipo:'exp',extenso:'dois mil reais',
   atividades:'Primeiro parágrafo.\n\nSegundo parágrafo.\n\nTerceiro parágrafo.'},['c']);
  const para=['Primeiro parágrafo.','Segundo parágrafo.','Terceiro parágrafo.'].map(str=>rows.find(r=>r.value===str));

@@ -1859,7 +1859,10 @@ function admPDF(PDF,model,values,keys){
  const bold=!!item.h,fs=bold?size+1.25:size;
  const raw=item.h||item;
  let content=admPrintText(fill(raw),bold);
- if(raw.trim()==='{extenso}')content=admPrintSentence(content);
+ if(raw.trimStart().startsWith('{extenso}')){
+ const [amount,...rest]=content.split('\n');
+ content=[admPrintSentence(amount),...rest].join('\n');
+ }
  function paragraphs(value,x,font,emphasis,color){
  value.split(/\n[ \t]*\n(?:[ \t]*\n)*/).forEach((paragraph,i)=>{
  if(i)y+=10;
