@@ -457,3 +457,11 @@
     transition:none!important;animation:none!important
   }
 }
+@media screen {
+/* Edição em tela */
+body .rh-editor .fgrid {column-gap:18px;row-gap:14px}
+body .rh-editor .fgrid .fld > label {line-height:1.4;margin-block:0 6px}
+body .rh-editor .fgrid .fld > :is(input:not([type=file],[type=radio],[type=checkbox]),select) {min-height:46px;padding-inline:12px;box-sizing:border-box;font-variant-numeric:tabular-nums}
+body .rh-editor .fgrid .fld > :is(input,select,textarea):focus-visible {outline:2px solid var(--lv-accent,#285a90);outline-offset:1px}
+@media(max-width:720px) {body .rh-editor .fgrid {row-gap:12px}}
+}
