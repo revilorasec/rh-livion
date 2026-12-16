@@ -1,38 +1,3 @@
-/* Livion: Comércio #194682 / #FCD500, assinatura #29ABE2 / #F7A927, Software #03030A. */
-@media screen {
-  html[data-livion-app] {
-    --lv-accent:#194682; --lv-cyan:#29abe2; --lv-yellow:#fcd500; --lv-amber:#f7a927;
-    --lv-page:#f6f8fa; --lv-panel:#fff; --lv-layer:#f1f5fa; --lv-ink:#182c42;
-    --lv-secondary:#50677e; --lv-line:#dce4eb; --lv-focus:#376998;
-    --lv-action:#eaf0f6; --lv-action-ink:#345374; --lv-action-line:#ccd9e5;
-    --lv-action-over:#e2ebf4; --lv-sub:#fcf9ed; --lv-sub-ink:#615634; --lv-sub-line:#e8e2ca;
-    --lv-bad:#98434a; --lv-bad-bg:#fcf3f4; --lv-good:#286046; --lv-good-bg:#e8f4ee;
-    --lv-neutral:#fafbfd;
-  }
-  html[data-livion-theme="dark"] {
-    color-scheme:dark;
-    --lv-page:#0c1220; --lv-panel:#151f30; --lv-layer:#202e43; --lv-ink:#edf2fa;
-    --lv-secondary:#b4c4d8; --lv-line:#33465e; --lv-accent:#add1ff; --lv-focus:#69c8ef;
-    --lv-action:#243d59; --lv-action-ink:#d6e9ff; --lv-action-line:#426182;
-    --lv-action-over:#2e4c6c; --lv-sub:#393322; --lv-sub-ink:#f8e6a7; --lv-sub-line:#615639;
-    --lv-bad:#ffc0c4; --lv-bad-bg:#482932; --lv-good:#a3e5c5; --lv-good-bg:#173c33;
-    --lv-neutral:#1c293c;
-  }
-  html[data-livion-app] button[data-livion-toggle] {
-    display:inline-flex!important; align-items:center; justify-content:center; gap:8px;
-    background:var(--lv-neutral)!important; color:var(--lv-action-ink)!important;
-    border:1px solid var(--lv-action-line)!important; border-radius:11px; box-shadow:none!important;
-    min-width:44px; width:auto; height:44px; padding:0 11px; margin:0; flex:none;
-    cursor:pointer; font:600 14px/1.2 system-ui,sans-serif; touch-action:manipulation;
-  }
-  html[data-livion-app] button[data-livion-toggle]:hover {background:var(--lv-action-over)!important}
-  html[data-livion-theme="dark"] button[data-livion-toggle] svg {color:#f7d55a}
-  html[data-livion-app] button[data-livion-toggle] svg {display:block; flex:none; width:20px;height:20px}
-  html[data-livion-app] button[data-livion-toggle]:focus-visible {outline:3px solid var(--lv-focus);outline-offset:2px}
-  html[data-livion-app] button[data-livion-toggle][hidden],button[data-livion-toggle] span {display:none!important}
-  @media(min-width:1080px) {
-  }
-@media print {button[data-livion-toggle]{display:none!important}}
 /* Semantic controls for internal apps. Client apps keep their own accents. */
 @media screen {
   html[data-livion-app]:not([data-livion-app="claro"],[data-livion-app="vtal"]) body
@@ -119,64 +84,376 @@
   html[data-livion-theme=dark][data-livion-app=freight] :is(aside,nav button,.panel-head,.quote-row,.proposal-card,.steps,.wizard-progress,.stepper,.gate,.toolbar) {background:var(--lv-panel);color:var(--lv-ink)}
 }
 @media screen {
-  html[data-livion-app=hr] body > [data-livion-toggle] {position:fixed;top:12px;right:176px;z-index:88}
-  html[data-livion-app=freight] header{flex-wrap:wrap}
-  html[data-livion-app=freight] body :is(.secondary,.ghost,.wizard-progress button.active,.steps button.active) {background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important;border-color:var(--lv-sub-line)!important}
-  html[data-livion-theme=dark][data-livion-app=freight] body :is(.quote,.recent-request,.topline,.quote-item,.box,.form-section,.draft-box,.address,.timeline,.details,.drawer,.file-item,.item,.switch,.proposal-row,.wizard-bar,.summary-card,.toolbar,.modal-actions,.table-wrap,.steps,.stepper,.portal-return,.gate,.empty,.actions,.freight-card,.stats,.notice,.alert,.request,.file,.formgrid,.summary-grid,.status-card,.steps span,.wizard-progress button,.step,.soft,.segmented,.quote-import-bar,.photo-capture,button:not(.primary,.secondary,.danger,.ghost,.active)){
-    color:var(--lv-ink)!important;background-color:var(--lv-panel)!important;border-color:var(--lv-line)!important
+  html[data-livion-theme=dark][data-livion-app=portal] .workspace {background:var(--lv-page)!important}
+  html[data-livion-theme=dark][data-livion-app=portal] :is(.workspace-app,.workspace-version,.workspace-mobile-switcher:after,.kicker,.app-card-version,.app-group-tab span,.auth-card #pinLoginMessage) {color:var(--lv-secondary)}
+  html[data-livion-theme=dark][data-livion-app=portal] .workspace-app:hover {background:var(--lv-action);border-color:var(--lv-action-line)}
+  html[data-livion-theme=dark][data-livion-app=portal] .workspace-app-icon svg {stroke:var(--lv-accent)}
+  html[data-livion-theme=dark][data-livion-app=portal] .app-search input {background:transparent!important}
+  html[data-livion-theme=dark][data-livion-app=portal] :is(.top-actions,.v3-groups,.v3-app-head,.v3-group-body,.v3-app-body,.v3-user-row,.v3-actions,.v3-logo,.v3-profile-section,.v3-check,.v3-perms,.v3-form,.v3-security-note,.mini) {background:var(--lv-panel)!important;border-color:var(--lv-line)!important;color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=portal] :is(.app-card .icon:has(img),.workspace-app-icon:has(img)){background:white!important}
+  html[data-livion-theme=dark][data-livion-app=portal] :is(.workspace-app.active,.app-group-tab.active,.sidebar button.active){box-shadow:inset 0 -2px #fcd500!important}
+  html[data-livion-theme=dark][data-livion-app=portal] .auth-card .kicker {color:#fcd500!important}
+  @media(min-width:761px){html[data-livion-theme=dark][data-livion-app=portal] .top-actions{background:transparent!important}}
+  html[data-livion-theme=dark][data-livion-app=install] :is(.box,.app,.brand){color:var(--lv-ink);background:var(--lv-panel);box-shadow:none}
+  html[data-livion-theme=dark][data-livion-app=expenses] :is(.account-card,.form-section-title,.period-bar,.catalog-section,.catalog-item,.section-title,.person-card,.person-values,.scanbox,.upload,.select-action,.catalog-manager,.payment-note,.modal-actions,.agenda-card,.event-card,.history-note,.person-queue,.reimb-row,.card-forecast){color:var(--lv-ink)!important;background:var(--lv-panel)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme=dark][data-livion-app=expenses] :is(.kpi .n,.flow-actions,.nav button,.section-heading h3,.rowcard span,.person-title,.person-card strong,.person-filters label,.metric-info,.metric-info summary,#periodControls summary,.field>label){color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=expenses] :is(.catalog-tab,.nav button:hover,.nav button.active,.person-initial){background:var(--lv-layer);color:var(--lv-ink)}
+  html[data-livion-theme=dark][data-livion-app=expenses] .nav button.active {box-shadow:inset 0 -2px #fcd500!important}
+  html[data-livion-theme=dark][data-livion-app=expenses] .brand img,html[data-livion-theme=dark][data-livion-app=hours] .brand img,html[data-livion-theme=dark][data-livion-app=performance] img.brand {content:url('./assets/brand/software.png');background:#03030a;border-radius:8px;object-fit:contain}
+  html[data-livion-theme=dark][data-livion-app=inventory] body{--orange:var(--lv-action);--yellow:var(--lv-sub)}
+  html[data-livion-theme=dark][data-livion-app=inventory] :is(.dash-card,.stock-card,.panel-head,.asset-card,.empty-state,.summary-box,.dash-panel,.invoice-card,.smart-combo-menu,.product-card,.section-title,.upload-box,.nav button.active,.nav button:hover,.mobile-cards tr,.filters,.modal-head,.mobile-cards tbody td){background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme=dark][data-livion-app=inventory] .nav button.active{box-shadow:inset 3px 0 #fcd500!important}
+  html[data-livion-theme=dark][data-livion-app=hours] :is(.top,.card,.staff-item,.table-wrap,.tabs,.summary-bar,.metric,.total,.employee,.config,.form-row,.info,.settings-panel){background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme=dark][data-livion-app=hours] :is(.brand span,.top-actions span,.metric b,.metric strong,.staff-item strong,th,td){color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=shipping] :is(.panel,.tabs,.queue,.box,.notice,.item,.notes,.note,.line,.summary,.detail,.list,.stack article,.model,.step,.draft,.collection-tabs button:not([aria-selected=true])){background:var(--lv-panel)!important;border-color:var(--lv-line)!important;color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=purchasing] :is(.supplier-card,.item,.supplier-info,.fx-badge,.line,.supplier-dropdown,.summary,.order,.quote,.toolbar,.supplier-option,.order-header,.modal header,.order-group,.order-row,.item-row,.tabs button,.request-card,.supplier,.order-card){background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme=dark][data-livion-app=performance] :is(.filters,.chart,.table,.tab,.bonus-card,.bonus-panel,.bonus-summary,.bonus-modal,.bonus-box,.form-grid,.bonus-toolbar,.bonus-tabs,.chart-card,.presentation-choice,.dialog,.rank-row,.chart-wrap){background:var(--lv-panel)!important;border-color:var(--lv-line)!important;color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=finance] :is(#status,#accountingReports,#accountingReports [data-options],.accounting-note,#importer,.header-actions button,.history-search,#exportStatus){background:var(--lv-panel)!important;border-color:var(--lv-line)!important;color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=finance] :is(header p,.release,#version,#accountingReports p){color:var(--lv-secondary)!important}
+  html[data-livion-theme=dark][data-livion-app=fiscal] body {
+    --azul:#abd2ff;--azul-escuro:#c3deff;--azul-claro:#203c5b;--cinza-50:var(--lv-page);--cinza-100:var(--lv-layer);--cinza-200:var(--lv-line);
+    --cinza-300:#4a5c76;--cinza-400:#a8bacf;--cinza-500:#b9c8da;--cinza-600:#c4d2e4;--cinza-700:#d0deef;--cinza-900:var(--lv-ink);
+    --verde:var(--lv-good);--verde-claro:var(--lv-good-bg);--vermelho:var(--lv-bad);--vermelho-claro:var(--lv-bad-bg);--borda:1px solid var(--lv-line);--sombra:none
   }
-  html[data-livion-theme=dark][data-livion-app=freight] body :is(.nav button.active,nav button.active,button.active) {background:var(--lv-action)!important;color:var(--lv-action-ink)!important}
-  @media (max-width:740px){html[data-livion-app=hr] body > [data-livion-toggle]{position:static;float:right;margin:10px 14px 0 0}}
+  html[data-livion-theme=dark][data-livion-app=fiscal] :is(.sidebar,.painel,.modal-topo,.modal-corpo,.acoes,.app-footer,.usuario-box,.usuario-menu-botao,.usuario-menu-opcoes button,.menu-secao-conteudo a,.controle-segmentado,.controle-segmentado button,.cad-resumo-card,.resumo-clientes>div,.cad-etiqueta,.cad-grupo-secao>button,.barra-menu-fiscal,#painelMenuFiscal,#painelMenuFiscal header){background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-theme=dark][data-livion-app=fiscal] :is(.menu-secao-conteudo,.menu a.ativo,.menu-secao-titulo[aria-expanded=true],.menu a:hover,.menu-secao-titulo:hover,#fecharMenuFiscal,#abrirMenuFiscal,#btnEncerrarSic){background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;box-shadow:none!important}
+  html[data-livion-theme=dark][data-livion-app=fiscal] :is(.logo-horizontal,.topo-marca,.footer-marca img){background:white;border-radius:6px}
+  /* Clients retain their existing logos, accents and data colors. */
+  html[data-livion-app=vtal][data-livion-theme=light]{--lv-accent:#6941c6;--lv-action-ink:#55369b;--lv-action-line:#d9cef2;--lv-action-over:#efeafd}
+  html[data-livion-app=claro][data-livion-theme=light]{--lv-accent:#c81f2b;--lv-action-ink:#912330;--lv-action-line:#e3c9ce;--lv-action-over:#fdeff1}
+  html[data-livion-app=claro][data-livion-theme=dark]{--lv-accent:#ffacb2;--lv-action-ink:#ffd3d6;--lv-action-line:#73464e;--lv-action-over:#482630;--lv-action:#552833;--lv-page:#151317;--lv-panel:#221e24;--lv-layer:#342d36;--lv-line:#544853}
+  html[data-livion-app=claro][data-livion-theme=dark] :is(.hero,.tab,.btn.outline,.btn.soft,.pager button,.uf-tile,.map-error-list button,.geo-choice,.weekly-actions,.weekly-card,.filters,.filters label) {background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-app=claro][data-livion-theme=dark] .tab.active{background:#712734!important;color:white!important}
+  html[data-livion-app=claro][data-livion-theme=dark] .hero{border-top:4px solid #c81f2b!important;border-image:none}
+  html[data-livion-app=claro][data-livion-theme=dark] .livion{background:white;border-radius:6px}
+  html[data-livion-app]:is([data-livion-app=vtal],[data-livion-app=claro]) button[data-livion-toggle] {background:var(--lv-panel)!important}
+  html[data-livion-app]:is([data-livion-app=vtal],[data-livion-app=claro]) button[data-livion-toggle] svg {color:var(--lv-accent)}
+  html[data-livion-app=vtal][data-livion-theme=dark]{--lv-accent:#c6b4ff;--lv-action:#372b58;--lv-action-ink:#e4dcff;--lv-action-line:#685b94;--lv-action-over:#47366c;--lv-page:#100f20;--lv-panel:#1e1c34;--lv-line:#403f5e;--lv-layer:#2a2846}
+  html[data-livion-app=vtal][data-livion-theme=dark] :is(.requirement,.btn,.filters,.empty,.panel,.metric,.field,.modal-body){background:var(--lv-panel)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+  html[data-livion-app=vtal][data-livion-theme=dark] .btn.primary{background:#6941c6!important;color:white!important}
 }
-
 @media screen {
-  html[data-livion-theme=dark][data-livion-app=freight] body :is(
-    .freight-summary,.photo-slot,.wizard-progress,.wizard-card,.wizard-card summary>span,.lookup-result,.destination-card,
-    .review-box,.proposal.chosen,.recent-request:hover,.nav-catalogs[open] summary,.kpi.metric-total,.badge.blue,.badge.neutral
-  ),
-  html[data-livion-theme=dark][data-livion-app=hr] body :is(
-    .quick .q,.employee-scope,.employee-action,.document-group>summary,.observation-panel,.salary-complement,
-    .ferias-status-alert,.ferias-anexos,#busy,.viewtog,.mtop .mark,.sidebar .logo .mark
-  ) {
-    background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important;
+ html[data-livion-theme=dark] body :is(.admin-note,.v3-count,.top-right .version,.heading .release,.v3-summary,.v3-permission,.v3-perm-row,.mode-badge,.app-release,.notice-box,.account-summary,.quick-stats) {background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important}
+ html[data-livion-theme=dark] body .form-section-title b {color:var(--lv-ink)!important}
+ html[data-livion-theme=dark] body :is(.metric-info,#periodControls){background:transparent!important}
+ html[data-livion-theme=dark] body .workspace-mobile-switcher:after{color:var(--lv-accent)!important}
+ html[data-livion-theme=dark] .workspace .workspace-mobile-switcher select{border-color:#486180!important}
+ html[data-livion-app=portal] body .btn,html[data-livion-app=expenses] body .btn {transition:none!important}
+ html[data-livion-app=fiscal] .empresa-box [data-livion-toggle]{margin-bottom:10px}
+ html[data-livion-app=fiscal] .menu-compacto .empresa-box [data-livion-toggle]{display:none!important}
+}
+/* Livion: Comércio #194682 / #FCD500, assinatura #29ABE2 / #F7A927, Software #03030A. */
+@media screen {
+  html[data-livion-app] {
+    --lv-accent:#194682; --lv-cyan:#29abe2; --lv-yellow:#fcd500; --lv-amber:#f7a927;
+    --lv-page:#f6f8fa; --lv-panel:#fff; --lv-layer:#f1f5fa; --lv-ink:#182c42;
+    --lv-secondary:#50677e; --lv-line:#dce4eb; --lv-focus:#376998;
+    --lv-action:#eaf0f6; --lv-action-ink:#345374; --lv-action-line:#ccd9e5;
+    --lv-action-over:#e2ebf4; --lv-sub:#fcf9ed; --lv-sub-ink:#615634; --lv-sub-line:#e8e2ca;
+    --lv-bad:#98434a; --lv-bad-bg:#fcf3f4; --lv-good:#286046; --lv-good-bg:#e8f4ee;
+    --lv-neutral:#fafbfd;
   }
-  html[data-livion-theme=dark][data-livion-app=freight] body :is(label,.brand small,.user small,.quote-import-bar p),
-  html[data-livion-theme=dark][data-livion-app=hr] body :is(.sidebar .foot,.sidebar .foot button,.sidebar .logo small) {color:var(--lv-secondary)!important}
-  html[data-livion-theme=dark][data-livion-app=hr] body :is(.employee-action:hover,.snav button:hover,.employee-scope,.employee-action:focus-visible),
-  html[data-livion-theme=dark][data-livion-app=freight] body :is(.wizard-progress button.active,.wizard-progress button:hover,.lookup-result:hover,.proposal.chosen) {
+  html[data-livion-theme="dark"] {
+    color-scheme:dark;
+    --lv-page:#0c1220; --lv-panel:#151f30; --lv-layer:#202e43; --lv-ink:#edf2fa;
+    --lv-secondary:#b4c4d8; --lv-line:#33465e; --lv-accent:#add1ff; --lv-focus:#69c8ef;
+    --lv-action:#243d59; --lv-action-ink:#d6e9ff; --lv-action-line:#426182;
+    --lv-action-over:#2e4c6c; --lv-sub:#393322; --lv-sub-ink:#f8e6a7; --lv-sub-line:#615639;
+    --lv-bad:#ffc0c4; --lv-bad-bg:#482932; --lv-good:#a3e5c5; --lv-good-bg:#173c33;
+    --lv-neutral:#1c293c;
+  }
+  html[data-livion-app] button[data-livion-toggle] {
+    display:inline-flex!important; align-items:center; justify-content:center; gap:8px;
+    background:var(--lv-neutral)!important; color:var(--lv-action-ink)!important;
+    border:1px solid var(--lv-action-line)!important; border-radius:11px; box-shadow:none!important;
+    min-width:44px; width:auto; height:44px; padding:0 11px; margin:0; flex:none;
+    cursor:pointer; font:600 14px/1.2 system-ui,sans-serif; touch-action:manipulation;
+  }
+  html[data-livion-app] button[data-livion-toggle]:hover {background:var(--lv-action-over)!important}
+  html[data-livion-theme="dark"] button[data-livion-toggle] svg {color:#f7d55a}
+  html[data-livion-app] button[data-livion-toggle] svg {display:block; flex:none; width:20px;height:20px}
+  html[data-livion-app] button[data-livion-toggle]:focus-visible {outline:3px solid var(--lv-focus);outline-offset:2px}
+  html[data-livion-app] button[data-livion-toggle][hidden],button[data-livion-toggle] span {display:none!important}
+  @media(min-width:1080px) {
+    html[data-livion-app=portal] .top button[data-livion-toggle] span {display:inline!important}
+  }
+  html[data-livion-app=portal] .top button[data-livion-toggle] {margin:0 10px 0 auto}
+  html[data-livion-app=portal] .auth-card {position:relative}
+  html[data-livion-app=portal] .auth-card [data-livion-toggle] {position:absolute;right:12px;top:12px}
+  html[data-livion-app=portal] .auth-card .mark {background-image:url('./assets/brand/livion.png')!important;background-size:contain!important;width:min(215px,70%);height:60px}
+  html[data-livion-app=portal] .top .brand,html[data-livion-app=portal] .workspace-brand {background-image:url('./assets/brand/comercio.png')!important;background-color:white}
+  html[data-livion-theme=dark][data-livion-app=portal] :is(.top .brand,.workspace-brand,.auth-card .mark) {
+    background-image:url('./assets/brand/software.png')!important;background-color:#03030a!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=portal] .auth-card .mark {background-size:140% auto!important}
+  html[data-livion-theme=dark][data-livion-app=portal] :is(.auth-card,.top,.workspace-bar){background:#03030a!important;border-color:#263346!important;box-shadow:none!important}
+  @media(max-width:620px){
+    html[data-livion-app=portal] .workspace .workspace-bar button.workspace-brand {
+      background-size:196px auto!important; background-position:15.5% center!important;
+    }
+    html[data-livion-app=portal] .workspace .workspace-bar {gap:5px!important;padding-inline:6px!important}
+    html[data-livion-app=portal] .workspace-mobile-switcher {min-width:0}
+    html[data-livion-app=portal] .workspace-mobile-switcher select {padding-inline:8px 23px;font-size:14px}
+    html[data-livion-app=portal] .workspace-mobile-switcher:after{right:8px}
+    html[data-livion-app=portal] .top {padding-inline:10px}
+    html[data-livion-app=portal] #accountToggle {padding-inline:8px;font-size:13px}
+    html[data-livion-app=portal] .top button[data-livion-toggle]{margin-right:6px}
+  }
+  @media(max-width:365px){
+    html[data-livion-app=portal] .top .brand{width:103px!important;flex-basis:103px!important;background-size:130px auto!important}
+    html[data-livion-app=portal] .auth-card .mark{width:60%;height:46px}
+  }
+}
+@media print {button[data-livion-toggle]{display:none!important}}
+
+/* Dark surfaces and their foregrounds must change together, including generated lists. */
+@media screen {
+  html[data-livion-theme=dark][data-livion-app=inventory] #home {
+    --stock-entry:#7db7ef; --stock-exit:#e9bf56; --stock-track:#30425b;
+    --stock-ok:#50bb8c; --stock-low:#edb658; --stock-zero:#f57c85; --stock-negative:#cc87e5;
+  }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .legend-entry { background:var(--stock-entry) }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .legend-exit { background:var(--stock-exit) }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .alert-indicator { background:var(--stock-low) }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .alert-indicator.zerado { background:var(--stock-zero) }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .alert-indicator.negativo { background:var(--stock-negative) }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .executive-kpi {
+    background:var(--lv-panel)!important; color:var(--lv-ink)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .kpi-link { border-color:var(--lv-line) }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .chart-legend { color:var(--lv-secondary); font-size:12px }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.health-legend span,.chart-summary span,.dashboard-list-row b) {font-size:12px}
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.health-legend b,.dashboard-list-copy b) {font-size:13px}
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .dashboard-list-copy b {overflow-wrap:anywhere}
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .dashboard-list-row {transition:none}
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.card-action,.health-legend button) {min-height:42px}
+  html[data-livion-theme=dark][data-livion-app=inventory] :is(
+    .health-legend button,.dashboard-list-row,.chart-summary span,.favorite-editor,.favorite-toggle,.alert-row,
+    .supplier-contact-panel,.product-parts-field,.part-picker-trigger,.product-part-chip,.part-picker-dialog,.part-picker-close,
+    .product-part-option,.part-photo-placeholder,.part-picker-actions,.icon-button,.qr-entry-option,.name-decision-dialog,
+    .name-comparison div,.invoice-document-panel,.inventory-ai-status:not(:empty),.invoice-product-picker,.invoice-product-result,
+    .invoice-receipt-workflow,.invoice-receipt-controls,.invoice-optional-rename,.invoice-receipt-summary,.product-current-photo,
+    .product-files-panel,.product-file-chip,.product-file-chip button,.product-photo-preview,.existing-product-resolution
+  ) {
+    color:var(--lv-ink)!important; background:var(--lv-layer)!important; border-color:var(--lv-line)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.kpi-icon,.card-action),
+  html[data-livion-theme=dark][data-livion-app=inventory] :is(.product-part-option,.invoice-product-result,.dashboard-list-row,.health-legend button):is(:hover,:focus-visible) {
     background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;
   }
-  html[data-livion-theme=dark] body :is(.ferias-confirmada,.badge.ok) {background:var(--lv-good-bg)!important;color:var(--lv-good)!important}
-  html[data-livion-theme=dark] body :is(.ferias-a-confirmar,.salary-warning,.badge.warn) {background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important}
-  html[data-livion-theme=dark] body :is(.ferias-anexo-excluir,.badge.bad,button.danger) {background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important}
+  html[data-livion-theme=dark][data-livion-app=inventory] #home .card-action:hover {background:var(--lv-action-over)!important}
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.entry .kpi-icon,.success .kpi-icon,.movement-mini-icon.entry,.badge:not(.bad,.warn)) {
+    background:var(--lv-good-bg)!important;color:var(--lv-good)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.danger .kpi-icon,.exit .kpi-icon,.movement-mini-icon.exit,.badge.bad) {
+    background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.warning .kpi-icon,.favorite .kpi-icon,.favorite-media,.badge.warn),
+  html[data-livion-theme=dark][data-livion-app=inventory] :is(.part-duplicate-warning,.favorite-toggle.selected) {
+    background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important;border-color:var(--lv-sub-line)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=inventory] #home :is(.executive-kpi,.dashboard-list-row,.card-action,.health-legend button):focus-visible {
+    outline:2px solid var(--lv-focus);outline-offset:2px;
+  }
+
+  /* Chart segments and their legend dots use the same color in both render paths. */
+  html[data-livion-theme=dark][data-livion-app=claro] {
+    --claro-serie-0:#ff8189; --claro-serie-1:#61c8ed; --claro-serie-2:#f6bd64;
+    --claro-serie-3:#e95167; --claro-serie-4:#60c896; --claro-serie-5:#afbed0;
+    --claro-serie-7:#739ee6; --claro-serie-8:#ca9feb;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] .donut::after {
+    inset:19%;background:var(--lv-panel);box-shadow:none;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] .donut {container-type:inline-size}
+  html[data-livion-theme=dark][data-livion-app=claro] .donut-center b {font-size:clamp(16px,12cqi,26px)}
+  html[data-livion-theme=dark][data-livion-app=claro] .donut-center small {
+    font-size:clamp(9px,5.7cqi,11px);letter-spacing:normal;text-transform:none;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] .line-grid {stroke:var(--lv-line)}
+  html[data-livion-theme=dark][data-livion-app=claro] .line-point {stroke:var(--lv-panel)}
+  html[data-livion-theme=dark][data-livion-app=claro] :is(.line-axis-label,.line-value-label) {fill:var(--lv-ink)}
+  html[data-livion-theme=dark][data-livion-app=claro] .leaflet-tooltip.map-tooltip {background:var(--lv-layer)}
+  html[data-livion-theme=dark][data-livion-app=claro] .leaflet-control-zoom a {background:var(--lv-panel)}
+
+  html[data-livion-theme=dark][data-livion-app=claro] body :is(
+    .stage-card,.insight,.legend-row,.visual-empty,.movement-item,.partner,.notice-contract,.family-chip,.close,
+    .security-note,.map-loading,.map-info-control,.map-legend-control,.br-map-tooltip,.br-map-summary,.br-map-legend,
+    .geo-toolbar,.geo-level-badge,.geo-node,.geo-empty,.geo-context-card,.geo-summary-box,.geo-map-note,.geo-map-status,.geo-map-tooltip
+  ) {
+    background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important;box-shadow:none;
+  }
+  html[data-livion-theme=dark][data-livion-app=claro] body :is(.insight,.notice-contract) {border-left-color:var(--lv-accent)!important}
+  html[data-livion-theme=dark][data-livion-app=claro] body :is(.legend-value,.donut-center b,.hbar-value,.stage-card b,.geo-map-tooltip .gmt-title) {color:var(--lv-ink)!important}
+  html[data-livion-theme=dark][data-livion-app=claro] body :is(.legend-pct,.geo-map-tooltip .gmt-muted,.notice-contract p,.security-note p) {color:var(--lv-secondary)!important}
+  html[data-livion-theme=dark][data-livion-app=claro] body :is(.mini-bar,.hbar-track,.geo-node-progress,.divider) {background:var(--lv-line)}
+  html[data-livion-theme=dark][data-livion-app=claro] body :is(.legend-row:hover,.stage-card:hover,.geo-row:hover,.geo-choice.selected,.weekly-actions .btn[aria-pressed=true],.weekly-actions .weekly-clear) {
+    background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;
+  }
 }
 
 @media screen {
-  html[data-livion-app] :is(button,summary,[role=button]) {touch-action:manipulation}
-  html[data-livion-app=freight] #filters .filter-more {display:none}
-  html[data-livion-app=hr] #peopleResults :is(.pcard,.lrow) {content-visibility:auto;contain-intrinsic-block-size:auto 88px}
-  html[data-livion-app=hr] .search input {min-width:0;width:100%}
-  html[data-livion-app] :is(button,input,summary,select,textarea):focus-visible {outline:2px solid var(--lv-focus);outline-offset:2px}
+  /* Keep selected and hover states legible on secondary surfaces. */
+  html[data-livion-theme=dark][data-livion-app=inventory] body :is(
+    .duplicate-summary,.duplicate-card,.duplicate-score,.duplicate-pair>div,.packaging-stock,.packaging-current,
+    .packaging-editor,.fraction-entry,.packaging-calculation,.delete-request-product,.delete-request-inactive-note,
+    .merge-request-preview,.merge-request-option,.merge-keep,.merge-preview,.merge-option,.merge-review-card,.merge-review-balance
+  ),
+  html[data-livion-theme=dark][data-livion-app=expenses] body :is(
+    .fiscal-items,.fiscal-items-head,.fiscal-items-help,.fiscal-item-row.excluded,.fiscal-note-summary,.fiscal-note-summary>span,
+    .fiscal-discount-hint,.fiscal-summary,.fiscal-quality,.fiscal-discount,.fitem,.fiscal-details[open],.installments,.installment-chip,.person-card.locked
+  ),
+  html[data-livion-theme=dark][data-livion-app=shipping] body :is(.collection-tabs,.box-dimension,.state-badge,.client-brand,.note:hover,.error-row),
+  html[data-livion-theme=dark][data-livion-app=purchasing] body :is(
+    .offer,.supplier-pill,.supplier-picker label:hover,.quote-note,.icon-btn,.form-item,.receive-line,.compare-card,
+    .supplier-order-upload,.order-dispatch-intro,.order-dispatch-head,.order-number,.supplier-logo-editor,.request-expand-icon,
+    .request-status-badge,.quote-mode-badge,.order-group.expanded,.request-card.expanded
+  ),
+  html[data-livion-theme=dark][data-livion-app=hours] body :is(.top-actions button,.settings,.staff-item,.staff-chips label,.staff-item button.outline,.metric.pending,.summary-table tfoot),
+  html[data-livion-theme=dark][data-livion-app=performance] body :is(.toggle,.callout,.presentation-status,.bonus-band,.bonus-averages,.presentation-choice,.bonus-trend-team),
+  html[data-livion-theme=dark][data-livion-app=finance] body :is(.report-status,.accounting-head),
+  html[data-livion-theme=dark][data-livion-app=fiscal] body :is(.campo-destaque,.grupo-cabecalho,.cad-acoes-lote,.cad-fonte-editavel,.sessao-aviso,.sessao-item,.estado-emissao,.progresso-emissao),
+  html[data-livion-theme=dark][data-livion-app=vtal] body :is(.topbar .btn,.pill) {
+    background:var(--lv-layer)!important;color:var(--lv-ink)!important;border-color:var(--lv-line)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app=finance] body input::file-selector-button {
+    background:var(--lv-action);color:var(--lv-action-ink);border:1px solid var(--lv-action-line);
+  }
+  html[data-livion-theme=dark][data-livion-app=hours] .bar-track {background:var(--lv-line)}
+  html[data-livion-theme=dark][data-livion-app=hours] body label,
+  html[data-livion-theme=dark][data-livion-app=performance] body .presentation-help,
+  html[data-livion-theme=dark][data-livion-app=fiscal] body :is(.aviso-leitura,.cad-previsao,.campo-destaque label),
+  html[data-livion-theme=dark][data-livion-app=shipping] body :is(.client-brand strong,.state-badge strong,.sort-arrow),
+  html[data-livion-theme=dark][data-livion-app=finance] body .accounting-head small {color:var(--lv-secondary)!important}
+  html[data-livion-theme=dark][data-livion-app] body :is(.toggle:has(input:checked),.quote-mode-option:has(input:checked),.supplier-pill.responded,
+    .fiscal-note-summary .payable,.merge-request-option.selected,.name-decision-option.selected,.product-part-option.selected,.collection-tabs .count) {
+    background:var(--lv-action)!important;color:var(--lv-action-ink)!important;border-color:var(--lv-action-line)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app] body :is(.report-status.success,.estado-emissao.ok,.estado-emissao.ativo,.invoice-delivery-badge.received,
+    .pill.ready,.pill.done,.saved-marker,.best-price-label,.winner-label,.request-status-badge.status-recebido,.badge.edit-granted,.notice.success) {
+    background:var(--lv-good-bg)!important;color:var(--lv-good)!important;border-color:var(--lv-good)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app] body :is(.report-status.warning,.bonus-warning,.invoice-delivery-badge.partial,.delete-request-warning,.badge.edit-requested,
+    .pill.partial,.pill.attention,.badge.warn,.request-status-badge.status-em-aprovacao,.sessao-aviso.edicao) {
+    background:var(--lv-sub)!important;color:var(--lv-sub-ink)!important;border-color:var(--lv-sub-line)!important;
+  }
+  html[data-livion-theme=dark][data-livion-app] body :is(.report-status.danger,.estado-emissao.erro,.sessao-aviso.erro,.notice.error,.badge.urgent,
+    .badge.delete-requested,.pill.no,.invoice-delivery-badge.missing,.request-status-badge.status-cancelado,.staff-item button.danger,.form-item .remove) {
+    background:var(--lv-bad-bg)!important;color:var(--lv-bad)!important;border-color:var(--lv-bad)!important;
+  }
+}
+
+/* App controls, safe areas and responsive lists */
+@media screen {
+  html[data-livion-app] {
+    --livion-touch:44px;
+    --livion-space:12px;
+    --livion-radius:10px;
+    scroll-padding-block:72px calc(24px + env(safe-area-inset-bottom));
+  }
+  html[data-livion-app] :is(button,[role=button],summary,a[href]) {touch-action:manipulation}
+  html[data-livion-app] :is(button,[role=button],a[href],summary):focus-visible {
+    outline:2px solid var(--lv-focus);outline-offset:2px
+  }
+  html[data-livion-app] :is(input,select,textarea) {scroll-margin-block:12px 88px}
+  html[data-livion-app] .livion-filter-toggle {display:none}
+  html[data-livion-app] button:active:not(:disabled) {box-shadow:inset 0 0 0 100px rgb(50 78 110 / 8%)!important}
+  html[data-livion-app] :is(.livion-filter-toggle,#movementPages button) {
+    background:var(--lv-action);color:var(--lv-action-ink);border:1px solid var(--lv-action-line);
+    padding:8px 12px;font:600 14px/1.25 system-ui;border-radius:var(--livion-radius);
+    min-height:var(--livion-touch);cursor:pointer;
+  }
+  html[data-livion-app=inventory] #movementPages:not([hidden]),html[data-livion-app=shipping] .packing-nav {
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding-block:10px;font-size:14px;color:var(--lv-secondary);font-variant-numeric:tabular-nums
+  }
+  html[data-livion-app=inventory] #movementRange {text-align:center}
+  html[data-livion-app=inventory] #movementPages button {padding-inline:10px}
+  html[data-livion-app=inventory] #movementPages button:disabled {cursor:default}
+  html[data-livion-app=shipping] .packing-nav {flex-wrap:wrap}
+  html[data-livion-app=shipping] #packingProgress {font-weight:600;color:var(--lv-ink)}
+  html[data-livion-app=shipping] :is(#detail,#boxesTable) {scroll-margin-top:10px}
+  html[data-livion-app=vtal] .req-text :is(details,p,summary) {overflow-wrap:anywhere}
+  html[data-livion-app=vtal] .req-text summary {cursor:pointer;font-weight:600}
+  html[data-livion-app=vtal] .req-text details[open] p {white-space:pre-wrap;margin-block:10px}
+  html[data-livion-app=vtal] .filters {grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr))}
+  html[data-livion-app=purchasing] #requestCount {font-size:14px;color:var(--lv-secondary);font-variant-numeric:tabular-nums}
+  html[data-livion-app=expenses] .person-filters {grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+  html[data-livion-app=fiscal] .barra-menu-fiscal strong {font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+  html[data-livion-app=finance] #refresh:disabled {cursor:progress;opacity:.72}
+  html[data-livion-app=performance] .filters select {min-width:0}
+  html[data-livion-app=claro] :is(.hbar-label,.legend-label,.legend-pct,.vbar-label,.stage-card small) {font-size:12px}
+  html[data-livion-app=claro] .legend-label {white-space:normal;overflow-wrap:anywhere}
+  html[data-livion-app=claro] .legend-row {min-width:0}
+  html[data-livion-app=claro] .donut-layout {grid-template-columns:minmax(130px,.8fr) minmax(0,1.2fr);gap:12px}
+  html[data-livion-app=claro] .visual-legend {min-width:0}
+  html[data-livion-app=hours] #personTable :is(th,td):first-child {
+    position:sticky;left:0;z-index:1;background:var(--lv-panel);border-right:1px solid var(--lv-line)
+  }
+  html[data-livion-app=hours] #personTable th:first-child {z-index:2}
 }
 @media screen and (max-width:760px) {
-  html[data-livion-app] {scroll-padding-block:66px calc(90px + env(safe-area-inset-bottom))}
-  html[data-livion-app] body :is(input:not([type=checkbox],[type=radio],[type=file],[type=hidden]),select,textarea) {font-size:16px;min-height:44px}
-  html[data-livion-app] body :is(.btn,.chip,.tabs button,.bnav button,.viewtog button,.employee-action,.pager button) {min-height:44px}
-  html[data-livion-app=hr] .bnav {padding-bottom:env(safe-area-inset-bottom)}
-  html[data-livion-app=hr] #main {padding-bottom:calc(130px + env(safe-area-inset-bottom));max-width:100%;min-width:0}
-  html[data-livion-app=hr] #peopleResults .lrow {flex-wrap:wrap;gap:8px}
-  html[data-livion-app=hr] #peopleResults .lrow b {flex:1 1 65%!important;white-space:normal!important;overflow-wrap:anywhere}
-  html[data-livion-app=hr] #peopleResults .lrow span {max-width:100%;overflow-wrap:anywhere;white-space:normal!important}
-  html[data-livion-app=hr] .selrow select {min-width:0;max-width:100%;flex:1 1 140px}
-  html[data-livion-app=hr] :is(.search,.tabs,.chips,.viewtog) {min-width:0;max-width:100%}
-  html[data-livion-app=freight] #filters {display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
-  html[data-livion-app=freight] #filters .filter-more {display:block;min-height:44px;text-align:left}
-  html[data-livion-app=freight] #filters .filter-more:after {content:'＋';float:right}
-  html[data-livion-app=freight] #filters.expanded .filter-more:after {content:'−'}
-  html[data-livion-app=freight] #filters:not(.expanded) label:not(.filter-search) {display:none}
-  html[data-livion-app=freight] #filters .filter-actions {display:flex;gap:8px}
-  html[data-livion-app=freight] #filters .filter-actions button {flex:1 1 auto}
-  html[data-livion-app=freight] :is(.wizard-card,.proposal,.freight-summary,.filter-search) {min-width:0;overflow-wrap:anywhere}
-  html[data-livion-app=freight] .sticky-actions {padding-bottom:calc(12px + env(safe-area-inset-bottom))}
-  html[data-livion-app=freight] #modal {max-height:94dvh;overscroll-behavior:contain}
+  html[data-livion-app] body {padding-bottom:env(safe-area-inset-bottom)}
+  html[data-livion-app] body :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=file],[type=color],[type=range],.combo-native),select:not(.combo-native),textarea) {
+    font-size:16px!important;min-height:var(--livion-touch);max-width:100%;min-width:0
+  }
+  html[data-livion-app] body :is(.btn:not(.fab),.tab,.card-action,.tabs button,.pager button,.actions button,.toolbar button,.nav button,.health-legend button,.header-actions button,.portal-link,.filter-actions button,.drawer-head button,.collection-tabs button,.req-text summary,.modal-actions button) {
+    min-height:var(--livion-touch);min-width:var(--livion-touch);white-space:normal;line-height:1.25
+  }
+  html[data-livion-app] body .livion-filters > .livion-filter-toggle {display:block;grid-column:1/-1;width:100%;text-align:left}
+  html[data-livion-app] body .livion-filter-toggle::after {content:'＋';float:right}
+  html[data-livion-app] body .livion-filter-toggle[aria-expanded=true]::after {content:'−'}
+  html[data-livion-app] body .livion-filters:not(.show-filters) > .livion-filter-field {display:none!important}
+  html[data-livion-app] body .livion-filters:not(.show-filters) {grid-template-columns:minmax(0,1fr)!important;gap:8px}
+  html[data-livion-app] body .livion-filters :is(.filter-actions,.search,#fSearch,#clearFilters,#clearPersonFilters,#resetRequirements,.field.full) {grid-column:1/-1;width:100%;min-width:0}
+  html[data-livion-app=claro] .donut-layout {grid-template-columns:minmax(0,1fr)}
+  html[data-livion-app=claro] .drawer {width:min(100%,580px);padding:16px;padding-bottom:calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+  html[data-livion-app=claro] .drawer-head {position:sticky;top:-16px;background:var(--lv-panel);z-index:2;padding-block:10px}
+  html[data-livion-app=claro] .filter-actions {display:flex;flex-wrap:wrap;gap:8px}
+  html[data-livion-app=claro] .filter-actions .btn {flex:1 1 auto}
+  html[data-livion-app]:is([data-livion-app=claro],[data-livion-app=performance],[data-livion-app=hours]) body .tabs {
+    display:flex;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;scroll-snap-type:x proximity;
+    max-width:100%;min-width:0;gap:8px;padding:4px 2px 8px;margin-block:8px
+  }
+  html[data-livion-app]:is([data-livion-app=claro],[data-livion-app=performance],[data-livion-app=hours]) body .tabs button {
+    flex:0 0 auto;scroll-snap-align:start;white-space:nowrap;padding-inline:14px;font-size:14px
+  }
+  html[data-livion-app=inventory] #movementPages {font-size:13px;position:sticky;top:60px;z-index:5;background:var(--lv-page)}
+  html[data-livion-app=inventory] #movementPages button {font-size:13px;padding-inline:7px}
+  html[data-livion-app=inventory] .mobile-cards td {font-size:14px}
+  html[data-livion-app=shipping] #packingProgress {order:-1;width:100%}
+  html[data-livion-app=shipping] .packing-nav button {min-height:44px;flex:1}
+  html[data-livion-app=purchasing] :is(.request-card,.order-card,.compare-card) {min-width:0;overflow-wrap:anywhere}
+  html[data-livion-app=purchasing] .top,
+  html[data-livion-app=vtal] .topbar {display:block;padding:12px 14px}
+  html[data-livion-app=purchasing] .top h1,
+  html[data-livion-app=vtal] .topbar h1 {font-size:22px}
+  html[data-livion-app=purchasing] .top p,
+  html[data-livion-app=vtal] .topbar p {display:none}
+  html[data-livion-app=purchasing] .top-right,
+  html[data-livion-app=vtal] .top-actions {justify-content:flex-start;gap:6px;margin-top:8px;flex-wrap:wrap}
+  html[data-livion-app=purchasing] .fx-badge {white-space:normal}
+  html[data-livion-app=purchasing] .top-right .btn {padding-inline:10px}
+  html[data-livion-app=purchasing] #requestStatus {width:100%;min-width:0}
+  html[data-livion-app=purchasing] #metrics .metric:last-child {grid-column:span 2}
+  html:is([data-livion-app=vtal],[data-livion-app=purchasing]) .metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  html:is([data-livion-app=vtal],[data-livion-app=purchasing]) .metric {min-width:0;padding:8px;overflow-wrap:anywhere}
+  html:is([data-livion-app=vtal],[data-livion-app=purchasing]) .metric b {font-size:18px}
+  html[data-livion-app=purchasing] .toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+  html[data-livion-app=purchasing] #requestSearch {grid-column:1/-1;width:100%}
+  html[data-livion-app=vtal] .requirement {min-width:0;gap:10px}
+  html[data-livion-app=vtal] .req-text {min-width:0;overflow-wrap:anywhere}
+  html[data-livion-app=vtal] dialog {max-height:92dvh;max-width:calc(100vw - 16px);overscroll-behavior:contain}
+  html[data-livion-app=vtal] dialog footer {position:sticky;bottom:0;background:var(--lv-panel);padding-block:10px}
+  html[data-livion-app=performance] .hint {font-size:13px;line-height:1.4}
+  html[data-livion-app=performance] :is(.card,.grid2,.tabpanel,.team-picker) {min-width:0;max-width:100%}
+  html[data-livion-app=performance] .card:has(table) {overflow-x:auto}
+  html[data-livion-app=finance] .header-actions {gap:8px;flex-wrap:wrap}
+  html[data-livion-app=finance] .header-actions #reportButton {flex:1 1 100%}
+  html[data-livion-app=hours] :is(.table-wrap,.day-table) {overscroll-behavior-inline:contain}
+}
+@media (prefers-reduced-motion:reduce) {
+  html[data-livion-app] body :is(.btn,.tab,.request-card,.stage-card,.dashboard-list-row,.hbar-fill,.kpi) {
+    transition:none!important;animation:none!important
+  }
 }

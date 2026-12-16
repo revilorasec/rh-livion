@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.27.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -258,6 +258,7 @@ function candidateUI({edit=true,view=true}={}){
     window:{open(){if(state.popupBlocked)return null;state.popup={closed:false,close(){this.closed=true;}};return state.popup;}},
     rhApi:async(path,options)=>{if(path.startsWith('/staff-files'))return {url:'https://files.invalid/cv'};const data=JSON.parse(options.body);state.saved.push(data);return {revision:data.revision+1,recrutamento:{curriculo:{arquivo:f.curriculo,abertoEm:'2026-12-06T10:00:00Z'}}};}};
   vm.createContext(ctx);
+  vm.runInContext(html.slice(html.indexOf('function searchKey(v)'),html.indexOf('function vacationDecision(')),ctx);
   vm.runInContext(html.slice(html.indexOf('const CAND_DECISOES'),html.indexOf('\n}',html.indexOf('<button class="fab" onclick="A.novoFunc()"',html.indexOf('function vFunc()')))+2),ctx);
   vm.runInContext(html.slice(html.indexOf('A.ordenarCadastros='),html.indexOf('A.buscar = v=>')),ctx);
   return {ctx,f,recent,blocked,state};
@@ -515,4 +516,14 @@ test('Admissão obrigatória, gravação única, proteção de data existente e 
  assert.ok(!html.includes('auxDate'));
  assert.ok(html.includes('mealAllowance(e.date.value,'));
  assert.ok(html.includes('mealAllowance(v.date,'));
+});
+
+test('Férias separa decisões pendentes do histórico e permite buscar sem acentos',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const ctx={feriasPeriodos:r=>r.opcoesFuncionario||[]};
+ vm.runInNewContext(html.slice(html.indexOf('function searchKey(v)'),html.indexOf('function vacRange(')),ctx);
+ assert.equal(ctx.searchKey(' Júlia '),'julia');
+ for(const status of ['Em férias','Concluída','Cancelada','Planejada'])assert.equal(ctx.vacationDecision({status}),false);
+ assert.equal(ctx.vacationDecision({status:'Solicitada'}),true);
+ assert.equal(ctx.vacationDecision({status:'Aprovada',opcoesFuncionario:[{inicio:'2026-12-01',status:'Pendente'}]}),true);
 });

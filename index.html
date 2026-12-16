@@ -229,7 +229,128 @@ body.portal-embedded .gate .mark{display:none}
 #admission-form [role=alert]:not(:empty){color:#a33c16;margin:0 0 8px;font-size:.87rem}
 @media(max-width:740px){#admission-form .adm-grid{grid-template-columns:minmax(0,1fr);gap:8px}#admission-form .adm-body,#admission-form .adm-footer{padding:14px}#admission-form .acts .btn{flex:auto}}
 </style>
-<script src="./livion-appearance.js?v=1" data-app="hr"></script><link rel="stylesheet" href="./livion-appearance.css?v=4"></head>
+<script src="./livion-appearance.js?v=1.28.0" data-app="hr"></script><link rel="stylesheet" href="./livion-appearance.css?v=1.28.0"><style>
+body{--bg:#f6f8fa;--ink:#182c42;--brand:#194682;--line:#dce3eb;--mut:#52677d;--card:var(--lv-panel,#fff);--shadow:none;font-family:system-ui,sans-serif}
+body :is(.btn,.fab,.card,.stat,.modal,.pcard,.portal-return,.chip,.snav button,.tabs,.lrow){box-shadow:none!important;transform:none!important}
+body .btn,body .fab{border:1px solid var(--lv-action-line,#ccd9e5);border-radius:10px;font-weight:600;min-height:40px}
+body .btn svg,.fab svg{width:18px;height:18px;flex:none}
+body .btn:disabled{cursor:not-allowed;opacity:.65}
+body .overlay{backdrop-filter:none;background:rgba(14,29,49,.44);z-index:110}
+body:has(.overlay){overflow:hidden}
+body:has(.overlay) :is(.portal-return,[data-livion-toggle]){visibility:hidden}
+body :focus-visible{outline:3px solid #4285ca!important;outline-offset:2px}
+body .sidebar{background:var(--lv-panel,#fff);border-right:1px solid var(--line);overflow-y:auto;color:var(--brand)}
+body .sidebar :is(button,small,.foot b){color:var(--mut)}
+body .sidebar .snav button:hover{background:var(--bg);color:var(--brand)}
+body .snav button.on,body .tabs button.on,body .bnav button.on{border-bottom:3px solid #4987c1!important;background:var(--lv-action,#eef3f8)!important;color:var(--brand)!important}
+body .sidebar .logo .mark,body .mtop .mark{background:var(--bg);color:var(--brand);height:46px}
+body .sidebar .foot .uav{background:var(--bg);color:var(--brand)}
+body .h1{font-size:1.45rem;color:var(--brand);font-weight:700}
+body :is(.card,.pcard,.stat,.lrow){border:1px solid var(--line);background:var(--card)}
+body .card,body .pcard,body .stat{border-radius:14px}
+body .btn.sm{min-height:34px;font-size:14px}
+body .vac-page{max-width:1600px;margin:auto}
+.vac-page .secttl{margin:0 0 16px}
+.vac-page .h1{margin:0}
+.vac-filters,.vac-summary,.vac-choice,.vac-who,.vac-detail .acts{display:flex;align-items:center;gap:10px}
+.vac-filters input{flex:1}
+.vac-filters :is(input,select),body .rh-editor :is(input:not([type=checkbox]),select,textarea){min-height:44px;border:1px solid #899cb1;border-radius:10px;padding:9px 12px;min-width:0;max-width:100%;font:inherit;background:var(--card);color:var(--ink)}
+.vac-summary,.vac-choice{justify-content:space-between;flex-wrap:wrap}
+.vac-summary{margin:14px 0;color:var(--mut);font-size:14px}
+.vac-list{background:var(--card);border:1px solid var(--line);border-radius:14px;font-size:14px}
+.vac-line{display:grid;align-items:center;grid-template-columns:1.4fr 1.1fr 1.1fr .9fr 18px;gap:12px;padding:15px 18px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.vac-heading{color:var(--mut);font-weight:600;background:var(--lv-layer,#eff4fa);border-radius:14px 14px 0 0}
+.vac-record{border-top:1px solid var(--line)}
+.vac-line::-webkit-details-marker{display:none}
+.vac-record summary{cursor:pointer}
+.vac-record summary:after{content:'⌄';font-size:20px;color:var(--brand);text-align:center}
+.vac-record[open] summary:after{transform:rotate(180deg)}
+.vac-record[open] summary,.vac-record summary:hover{background:var(--lv-layer,#eff4fa)}
+.vac-who small,.vac-await,.vac-dates span{display:block}
+.vac-line small{color:var(--mut);font-size:13px;margin-top:3px}
+.vac-line>span:nth-child(2) small,.vac-dates small{display:none}
+.vac-detail{padding:0 18px 14px}
+.vac-detail h4{margin:14px 0 6px;color:var(--brand)}
+.vac-detail p{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--mut);margin:5px 0}
+.vac-choice{padding:10px 0;border-top:1px solid var(--line)}
+.vac-choice>div{min-width:0;max-width:100%}
+.vac-detail .acts{margin:0;flex-wrap:wrap}
+.vac-page .badge{font-size:13px}
+body .rh-editor{max-width:790px;padding:0;overscroll-behavior:contain;font-size:15px;background:var(--card);color:var(--ink)}
+.rh-editor>h3,.rh-editor>.acts{position:sticky;top:0;z-index:2;background:var(--card);margin:0!important;padding:16px 22px;border-bottom:1px solid var(--line);font-size:20px}
+.rh-editor>.acts{top:auto;bottom:0;align-items:center;border-top:1px solid var(--line);border-bottom:0;justify-content:flex-end}
+.rh-editor>.acts [role=alert]{margin-right:auto;color:var(--bad);font-size:14px}
+body .rh-editor>.acts .btn{flex:0 0 auto;min-width:116px;padding:11px 16px}
+.rh-editor>.fgrid{padding:16px 22px;gap:16px}
+.rh-editor .fgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.rh-editor .fld,.rh-editor .fgrid>*{min-width:0}
+.rh-editor .fld label,.vac-period small{font-size:14px;letter-spacing:0;text-transform:none;color:var(--mut);font-weight:600}
+.rh-editor :is(input,textarea,select){width:100%;scroll-margin-block:95px}
+.rh-editor .fld input:read-only:not([type=file]){background:var(--lv-layer,#f2f5f8)}
+.rh-group{border-bottom:1px solid var(--line);padding-bottom:14px}
+.rh-group:last-child{border:0}
+.rh-group h4,.rh-editor summary{font-size:16px;color:var(--brand);font-weight:650;margin:0 0 12px}
+.rh-editor summary{cursor:pointer;padding:6px 0}
+.rh-editor details:not([open])>summary{margin:0}
+.rh-group .fld small.sub{font-size:13px;margin:5px 0;display:block}
+.vac-period:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:10px;align-items:end;margin-bottom:12px}
+.vac-period>details,.vac-period .ferias-anexos{grid-column:1/-1}
+.vac-period summary{font-size:14px}
+.vac-period>b{padding:10px 0;color:var(--brand)}
+.vac-total{color:var(--mut);margin-bottom:10px;font-size:14px}
+.rh-editor #fx_busca{margin-bottom:6px}
+.rh-editor :is(.ferias-anexos,.ferias-anexo-item){max-width:100%;min-width:0}
+.rh-editor .ferias-anexos{background:var(--bg)}
+.rh-editor .ferias-anexo-item button{overflow-wrap:anywhere;white-space:normal}
+@media(max-width:1080px){
+.vac-heading{display:none}
+.vac-record:first-of-type{border-top:none}
+.vac-line{grid-template-columns:minmax(0,1fr) auto 16px;padding:13px;gap:10px}
+.vac-line>span:nth-child(4){grid-area:1/2}
+.vac-line>span:nth-child(2),.vac-line>span:nth-child(3){grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.vac-line>span:nth-child(2) small,.vac-dates small{display:inline;margin:0}
+.vac-record summary:after{grid-area:1/3}
+.vac-filters{flex-wrap:wrap}
+.vac-filters input{flex-basis:100%}
+}
+@media(max-width:720px){
+body .btn,body .btn.sm,body .chip,body .bnav button,.rh-editor summary{min-height:44px}
+body .bnav{justify-content:space-around;overflow:auto}
+body .bnav button{min-width:54px;font-size:11px}
+body .rh-editor{height:100dvh;max-height:100dvh;border-radius:0}
+.rh-editor>.fgrid,.rh-editor>h3,.rh-editor>.acts{padding:14px}
+.rh-editor>.acts{padding-bottom:calc(12px + env(safe-area-inset-bottom));flex-wrap:wrap}
+.rh-editor>.acts [role=alert]:not(:empty){flex-basis:100%}
+.rh-editor .fgrid{grid-template-columns:minmax(0,1fr)}
+.rh-editor .fld{grid-column:1!important;grid-row:auto!important}
+.rh-editor input,.rh-editor select,.rh-editor textarea,.vac-filters :is(input,select){font-size:16px!important}
+.vac-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.vac-filters input{grid-column:1/-1}
+.vac-filters button{grid-column:1/-1;justify-self:end}
+.vac-period:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))}
+.vac-period>b{grid-column:1/-1;padding:0}
+.vac-line{grid-template-columns:minmax(0,1fr) 16px}
+.vac-line>span:nth-child(4){grid-area:2/1/3/-1;display:flex;gap:6px}
+.vac-record summary:after{grid-area:1/2}
+.vac-who small{display:block}
+}
+@media(min-width:721px){.more-mobile{display:none!important}}@media(min-width:721px) and (max-width:860px){.more-mobile{display:flex!important}}.more-mobile{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.vac-who b{display:block}.vac-choice .acts button{flex:none}.vac-record [hidden],.rh-editor [hidden]{display:none!important}.rh-editor [id=fx_func]{width:100%}.rh-editor .fld:has(#fx_st){align-self:start}body:has(.rh-editor) #toast{z-index:300}
+.vac-self p{font-size:14px;color:var(--mut);margin:14px 0;white-space:pre-line}.vac-self .vac-dates{color:var(--brand);font-size:17px}.vac-self h4{margin:12px 0}.vac-self .secttl{margin:0 0 8px}.vac-self .secttl h3{font-size:16px}.vac-self .secttl{flex-wrap:wrap}
+.vac-record summary{list-style:none}
+.vac-page .vac-line .badge{max-width:100%}
+body .rh-editor .fld input[type=file]{height:auto}
+body .rh-editor .fld input[type=file]::file-selector-button{border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--brand);padding:8px}
+body .vac-page .vac-detail .btn.danger{background:var(--bad-soft)!important;color:var(--bad)!important}
+body .vac-filters button[hidden]{display:none!important}
+@media(max-width:720px){
+.vac-filters{grid-template-columns:minmax(0,1fr) 110px}
+.vac-filters :is(input,select){padding:8px}
+.vac-filters button{grid-column:auto;justify-self:stretch}
+.vac-filters:has(button:not([hidden])) input{grid-column:1}
+.vac-filters:has(button:not([hidden])) button{grid-row:1;grid-column:2}
+.vac-page .secttl{flex-wrap:wrap}
+}
+</style></head>
 <body>
 <button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><a class="portal-return" href="https://portal.livionsolutions.com.br/" aria-label="Voltar ao Portal Livion">← Voltar ao Portal</a>
 <div id="gate" class="gate"><div class="card"><div class="mark">RH</div><h1>Recursos Humanos</h1><p>Livion Solutions · carregando…</p><div class="spin" style="margin:0 auto"></div></div></div>
@@ -317,7 +438,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.27.0";
+const APP_VER = "1.28.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -776,7 +897,7 @@ function render(){
   const visibleNav = employeeOnly ? EMP_NAV : NAV.filter(n=>n.v!=="library"||canUseLibrary());
   const navHtml = on => visibleNav.map(n=>`<button class="${S.view===n.v||(S.view==="ficha"&&n.v==="func")?"on":""}" onclick="go('${n.v}')">${ICONS[n.ic]}${on?"":"<span>"}${n.l}${on?"":"</span>"}</button>`).join("");
   document.getElementById("snav").innerHTML = navHtml(true);
-  document.getElementById("bnav").innerHTML = visibleNav.map(n=>`<button class="${S.view===n.v||(S.view==="ficha"&&n.v==="func")?"on":""}" onclick="go('${n.v}')">${ICONS[n.ic]}${n.l}</button>`).join("");
+  document.getElementById("bnav").innerHTML = visibleNav.filter(n=>employeeOnly||["dash","func","ferias","mais"].includes(n.v)).map(n=>`<button class="${S.view===n.v||(S.view==="ficha"&&n.v==="func")?"on":""}" onclick="go('${n.v}')">${ICONS[n.ic]}${n.l}</button>`).join("");
   const M = document.getElementById("main");
   const top = `<div class="mtop"><div class="mark">RH</div><div><b>Recursos Humanos</b><small>Livion Solutions</small></div></div>`;
   let html = "";
@@ -793,6 +914,7 @@ function render(){
   else if(S.view==="mais") html = vMais();
   const fileAction = canReadFiles() && filesState!=="ready" ? `<div style="padding:12px 20px"><button class="btn sec sm" onclick="connectFiles()">${filesState==="connecting"?"Conectando arquivos…":"Autorizar arquivos"}</button></div>` : "";
   M.innerHTML = top + fileAction + html;
+  if(S.view==="ferias"&&!employeeOnly)vacFilter();
   hydrateAvatars();
   paintLogo();
   if(S.view==="mapa") initMapa();
@@ -995,19 +1117,19 @@ function vCandidate(f){
 
 function vFunc(resultsOnly=false){
   const chips = ["Ativo","Todos","Candidato","Demitido","Pediu Demissão"];
-  const q = S.busca.toLowerCase();
+  const q = searchKey(S.busca);
   const isCand=S.filtro==="Candidato"&&candView();
   let list = DB.funcionarios.filter(f=> S.filtro==="Todos" || (isCand?candEligible(f):f.status===S.filtro));
   if(isCand)list=list.filter(f=>candMatchFilter(f,S.candFiltro));
   if(S.fCargo) list = list.filter(f=>f.cargo===S.fCargo);
   if(S.fProj) list = list.filter(f=>f.projetos.some(a=>a.projetoId===S.fProj && !a.fim));
-  if(q) list = list.filter(f => (f.nome+" "+(f.cargo||"")+" "+(f.empresa||"")+" "+f.id).toLowerCase().includes(q));
+  if(q) list = list.filter(f => searchKey(f.nome+" "+(f.cargo||"")+" "+(f.empresa||"")+" "+f.id).includes(q));
   list=candidateSort(list,S.ordCadastros);
   const cargosEx = [...new Set(DB.funcionarios.map(f=>f.cargo).filter(Boolean))].sort();
-  const cardHtml = f=>`<div class="pcard ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
+  const cardHtml = f=>`<div tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" class="pcard ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
       <div class="inf"><b>${esc(f.nome)}</b><span>${esc(f.cargo||"—")}${f.nivel?` · Nível ${esc(f.nivel)}`:""}</span><span>${esc(f.empresa||"")}</span></div>
       ${sBadge(f.status)}${isCand?candBadges(f):""}</div>`;
-  const rowHtml = f=>`<div class="lrow ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
+  const rowHtml = f=>`<div tabindex="0" role="button" onkeydown="if(event.key===\'Enter\')this.click()" class="lrow ${isCand?"cand-row":""}" onclick="A.abrirFicha('${f.id}','${isCand?"candidato":"pessoal"}')">${avatarHtml(f,"md")}
       <b style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem">${esc(f.nome)}</b>
       <span style="color:var(--mut);font-size:.78rem;white-space:nowrap">${esc(f.cargo||"—")}</span>${sBadge(f.status)}${isCand?candBadges(f):""}</div>`;
   const results=S.viewMode==="lista"
@@ -1096,7 +1218,7 @@ function feriasFaixa(r,d){ return !d||!r.janelaInicio||!r.janelaFim||d>=r.janela
 function feriasPeriodos(r){ return Array.isArray(r.opcoesFuncionario)?r.opcoesFuncionario.filter(x=>x&&x.inicio&&x.fim):[]; }
 function feriasTotal(r){ return feriasPeriodos(r).reduce((s,x)=>s+feriasDias(x),0); }
 function feriasBadge(s){ return `<span class="badge ${s==="Aprovada"?"b-ok":s==="Recusada"||s==="Substituída"?"b-bad":s==="Pendente"?"b-warn":"b-gray"}">${esc(s||"Pendente")}</span>`; }
-function feriasAnexosButtons(r,p){const anexos=Array.isArray(p?.anexos)?p.anexos:[];return anexos.length?`<div class="ferias-anexo-lista" style="margin-top:5px">${anexos.map((a,j)=>`<span class="ferias-anexo-item"><button class="btn sec sm" onclick="A.abrirAnexoFerias('${r.id}','${a.id}')">📎 ${esc(a.nome||`Arquivo ${j+1}`)}</button><button class="ferias-anexo-excluir" title="Excluir somente este arquivo" aria-label="Excluir ${esc(a.nome||`arquivo ${j+1}`)}" onclick="A.excluirAnexoFerias(event,'${r.id}','${a.id}')">×</button></span>`).join("")}</div>`:"";}
+function feriasAnexosButtons(r,p){const anexos=Array.isArray(p?.anexos)?p.anexos:[];return anexos.length?`<div class="ferias-anexo-lista" style="margin-top:5px">${anexos.map((a,j)=>`<span class="ferias-anexo-item"><button class="btn sec sm" onclick="A.abrirAnexoFerias('${r.id}','${a.id}')">📎 ${esc(a.nome||`Arquivo ${j+1}`)}</button>${vacEdit()?`<button class="ferias-anexo-excluir" title="Excluir somente este arquivo" aria-label="Excluir ${esc(a.nome||`arquivo ${j+1}`)}" onclick="A.excluirAnexoFerias(event,'${r.id}','${a.id}')">×</button>`:""}</span>`).join("")}</div>`:"";}
 function vFeriasEmployee(){const rows=DB.ferias||[],f=DB.funcionarios[0];return `<div class="h1">Minhas férias</div><div class="sub">${esc(f?.nome||account?.name||"")} · você verá somente seus próprios dados.</div><div class="grid">${rows.map(r=>{const total=feriasTotal(r),locked=["Solicitada","Aprovada","Em férias","Concluída"].includes(r.status);return `<div class="card"><div class="secttl"><h3>Janela autorizada</h3>${feriasBadge(r.status)}</div><div class="meta-grid"><div><small>Contabilidade</small><b>${fmtDate(r.janelaInicio)} a ${fmtDate(r.janelaFim)}</b></div><div><small>Status</small><b>${esc(r.status||"Planejada")}</b></div></div><div style="margin-top:12px"><b>Minhas opções</b>${feriasPeriodos(r).map(p=>`<div class="rowitem"><div class="inf"><b>${fmtDate(p.inicio)} a ${fmtDate(p.fim)} · ${feriasDias(p)} dia(s)</b><span>${feriasBadge(p.status)}</span></div></div>`).join("")||`<div class="empty">Nenhuma opção enviada</div>`}</div>${r.justificativa?`<div class="sub" style="margin-top:10px"><b>Justificativa:</b> ${esc(r.justificativa)}</div>`:""}${r.comprovante?.nome?`<div class="sub">Comprovante anexado: ${esc(r.comprovante.nome)}</div>`:""}<div class="acts" style="margin-top:12px">${locked?`<span class="sub">Pedido enviado e bloqueado para alteração.</span>`:`<button class="btn" style="flex:1" onclick="A.solicitarFerias('${r.id}')">${total?"Atualizar pedido":"Escolher datas"}</button>`}<button class="btn sec sm" onclick="A.adicionarDocumentoFuncionario()">+ Documento</button></div></div>`;}).join("")||`<div class="empty card">A contabilidade ainda não cadastrou uma janela de férias para você.</div>`}</div>`;}
 
 function employeeScope(){return `<div class="employee-scope">${ICONS.alert}<span>Área individual: você está vendo somente seus próprios dados.</span></div>`;}
@@ -1121,37 +1243,83 @@ function employeeFileActions(d,kind="staff"){
 function employeeDocRow(d,kind="staff"){const payslip=employeePayslip(d);return `<div class="rowitem employee-doc"><div class="inf"><b>${esc(documentTitle(d))}</b><span>${esc(documentFilename(d))}${!payslip&&d.emissao?` · ${fmtDate(d.emissao)}`:""}</span>${d.observacoes?`<span>${esc(d.observacoes)}</span>`:""}${d.status?`<span>Status: ${esc(d.status)}</span>`:""}</div>${employeeFileActions(d,kind)}</div>`;}
 function vEmployeeHome(){const f=DB.funcionarios?.[0]||{},docs=employeeDocs().length,pays=employeePayslips().length,vacs=(DB.ferias||[]).length;return `${employeeScope()}<div class="card"><div class="employee-hero"><div class="av big">${initials(f.nome)}</div><div class="who"><h2>${esc(f.nome||account?.name||"Funcionário")}</h2><p>${esc([f.cargo,f.nivel?`Nível ${f.nivel}`:null,f.empresa].filter(Boolean).join(" · ")||"Cadastro do funcionário")}</p>${sBadge(f.status)}</div></div><div class="quick"><div class="q"><small>Admissão</small><b>${fmtDate(f.dataAdmissao)}</b></div><div class="q"><small>Tempo de empresa</small><b>${tempoEmpresa(f.dataAdmissao,f.dataDemissao)||"—"}</b></div><div class="q"><small>Documentos</small><b>${docs}</b></div><div class="q"><small>Holerites</small><b>${pays}</b></div></div><div class="employee-actions"><button class="employee-action" onclick="go('employee-data')">${ICONS.team} Meus dados</button><button class="employee-action" onclick="go('employee-vacations')">${ICONS.calendar} Minhas férias (${vacs})</button><button class="employee-action" onclick="go('employee-documents')">${ICONS.doc} Documentos</button><button class="employee-action" onclick="go('employee-payslips')">${ICONS.cash} Holerites</button></div></div>`;}
 function vEmployeeData(){const f=DB.funcionarios?.[0]||{},p=f.pessoal||{};const professional=[["Nome",f.nome],["Empresa",f.empresa],["Cargo",f.cargo],["Nível",f.nivel],["Departamento",f.departamento],["Vínculo",f.tipoVinculo],["Admissão",fmtDate(f.dataAdmissao)],["Status",f.status]];const personal=[["Telefone pessoal",p.telefonePessoal],["Telefone profissional",p.telefoneProfissional],["E-mail pessoal",p.emailPessoal],["E-mail profissional",p.emailProfissional],["Nascimento",p.nascimento?fmtDate(p.nascimento):null],["CPF",p.cpf],["RG",p.rg],["Endereço",p.endereco],["Estado civil",p.estadoCivil],["Tipo sanguíneo",p.tipoSanguineo]];return `${employeeScope()}<div class="h1">Meus dados</div><div class="sub">Informações oficiais cadastradas pelo RH.</div><div class="card"><div class="secttl"><h3>Dados profissionais</h3><span class="badge b-info">Somente leitura</span></div><div class="dl">${professional.map(([l,v])=>`<div class="it"><small>${l}</small><span>${nv(v)}</span></div>`).join("")}</div></div><div class="card" style="margin-top:12px"><div class="secttl"><h3>Dados pessoais</h3><span class="badge b-info">Somente leitura</span></div><div class="dl">${personal.map(([l,v])=>`<div class="it"><small>${l}</small><span>${nv(v)}</span></div>`).join("")}</div></div><div class="readonly-note">Se alguma informação estiver incorreta, solicite a correção ao RH.</div>`;}
-function vEmployeeVacations(){const rows=DB.ferias||[];return `${employeeScope()}<div class="h1">Minhas férias</div><div class="sub">Acompanhe somente os seus períodos e aprovações.</div><div class="grid">${rows.map(r=>`<div class="card"><div class="secttl"><h3>${esc(r.status||"Planejada")}</h3>${feriasBadge(r.status)}</div><div class="meta-grid"><div><small>Janela da contabilidade</small><b>${fmtDate(r.janelaInicio)} a ${fmtDate(r.janelaFim)}</b></div><div><small>Período oficial</small><b>${fmtDate(r.inicio)} a ${fmtDate(r.fim)}</b></div></div><div style="margin-top:12px"><b>Períodos registrados</b>${feriasPeriodos(r).map(p=>`<div class="rowitem"><div class="inf"><b>${fmtDate(p.inicio)} a ${fmtDate(p.fim)} · ${feriasDias(p)} dia(s)</b><span>${feriasBadge(p.status)}${p.situacao?` · ${esc(p.situacao)}`:""}</span></div></div>${(p.anexos||[]).map(a=>employeeDocRow({...a,tipo:a.nome||"Anexo de férias"},"vacation")).join("")}`).join("")||`<div class="empty">Nenhum período informado</div>`}</div>${r.justificativa?`<div class="sub" style="margin-top:10px;margin-bottom:0"><b>Justificativa:</b> ${esc(r.justificativa)}</div>`:""}</div>`).join("")||`<div class="empty card">Nenhum período de férias cadastrado para você.</div>`}</div>`;}
+function vEmployeeVacations(){
+ const owner=DB.funcionarios?.[0]?.id;
+ const rows=(DB.ferias||[]).filter(r=>owner&&String(r.funcionarioId)===String(owner)).sort((a,b)=>String(b.janelaInicio||'').localeCompare(a.janelaInicio||''));
+ return `${employeeScope()}<div class="h1">Minhas férias</div>
+ <div class="grid">${rows.map(r=>`<section class="card vac-self">
+ <div class="secttl"><h3>Férias confirmadas</h3>${feriasBadge(r.status||'Planejada')}</div>
+ <b class="vac-dates">${vacDates(r)}</b>
+ <p>Janela da contabilidade<br><b>${vacWindow(r)}</b></p>
+ ${feriasPeriodos(r).length?`<h4>Meus períodos</h4>${feriasPeriodos(r).map(p=>`<div class="vac-choice"><div>${vacRange(p)}<br><small>${feriasDias(p)} dias${p.situacao?' · '+esc(p.situacao):''}</small></div>${feriasBadge(p.status)}</div>${(p.anexos||[]).map(a=>employeeDocRow({...a,tipo:a.nome||'Anexo de férias'},'vacation')).join('')}`).join('')}`:'<p>Nenhum período informado.</p>'}
+ ${r.justificativa?`<p>${esc(r.justificativa)}</p>`:''}</section>`).join('')||'<div class="empty card">Nenhum período de férias cadastrado para você.</div>'}</div>`
+}
 function vEmployeeDocuments(){const docs=employeeDocs();return `${employeeScope()}<div class="h1">Meus documentos</div><div class="sub">Consulte, baixe ou envie documentos para o seu cadastro. Arquivos enviados não podem ser apagados pelo funcionário.</div><div class="card employee-upload"><div class="secttl"><h3>Enviar documento</h3><button class="btn" onclick="A.employeeUploadDocument()">${ICONS.plus} Anexar arquivo</button></div><div class="readonly-note">Formatos: PDF, JPG, PNG, WebP, DOC ou DOCX · máximo de 10 MB.</div></div><div class="card">${groupedDocuments(docs,d=>employeeDocRow(d))||`<div class="empty">Nenhum documento disponível.</div>`}</div>`;}
 function vEmployeePayslips(){const list=employeePayslips();return `${employeeScope()}<div class="h1">Meus holerites</div><div class="sub">Clique no grupo para consultar os holerites, do mais recente para o mais antigo.</div><div class="card">${groupedDocuments(list,d=>employeeDocRow(d))||`<div class="empty">Nenhum holerite disponível no seu cadastro.</div>`}</div>`;}
 function vEmployeePortal(view){if(view==="employee-data")return vEmployeeData();if(view==="employee-vacations")return vEmployeeVacations();if(view==="employee-documents")return vEmployeeDocuments();if(view==="employee-payslips")return vEmployeePayslips();return vEmployeeHome();}
+function searchKey(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()}
+function vacationDecision(r){
+ return !['Cancelada','Concluída','Em férias'].includes(r.status)&&
+ (r.status==='Solicitada'||[...feriasPeriodos(r),r.opcaoEmpresa].some(p=>p?.inicio&&(!p.status||p.status==='Pendente')))
+}
+function vacRange(p){return p?.inicio?`${fmtDate(p.inicio)} a ${fmtDate(p.fim)}`:'Sem datas'}
+function vacWindow(r){return r.janelaInicio?`${fmtDate(r.janelaInicio)} a ${fmtDate(r.janelaFim)}`:'Sem janela'}
+function vacDates(r){
+ const dates=r.periodosOficiais?.length?r.periodosOficiais:r.inicio?[r]:[];
+ return dates.length?dates.map(p=>`<span>${vacRange(p)}</span>`).join(''):'A definir'
+}
+function vacEdit(){return !PORTAL_DATA_META?.employeeOnly&&(!PORTAL_SESSION||!!PORTAL_DATA_META?.permissions?.edit)}
+function vacDetails(r){
+ const id=encodeURIComponent(r.id).replace(/'/g,'%27'),arg=`decodeURIComponent('${id}')`;
+ const decision=(p,i)=>{
+  const business=i===-1,decided=['Aprovada','Recusada'].includes(p.status);
+  const act=(action,label,kind='')=>`<button class="btn sm ${kind}" onclick="A.${action}Ferias${business?'Empresa':'Opcao'}(${arg}${business?'':','+i})">${label}</button>`;
+  return `<div class="vac-choice"><div><b>${vacRange(p)} · ${feriasDias(p)} dias</b> ${feriasBadge(p.status)}
+  ${p.situacao||p.observacao?`<p>${esc([p.situacao,p.observacao].filter(Boolean).join(' · '))}</p>`:''}
+  ${feriasAnexosButtons(r,p)}</div>${vacEdit()&&p.status!=='Substituída'?`<div class="acts">${decided?act('rever','Rever','sec'):act('aprovar','Aprovar')+act('recusar','Recusar','danger')}</div>`:''}</div>`
+ };
+ return `<div class="vac-detail"><h4>Períodos do funcionário</h4>${feriasPeriodos(r).map(decision).join('')||'<p>Nenhum período escolhido.</p>'}
+ ${r.opcaoEmpresa?.inicio?'<h4>Proposta da empresa</h4>'+decision(r.opcaoEmpresa,-1):''}
+ ${r.justificativa?`<p><b>Justificativa</b> · ${esc(r.justificativa)}</p>`:''}
+ ${r.observacoes?`<p><b>Observações</b> · ${esc(r.observacoes)}</p>`:''}
+ <div class="vac-choice"><span>${r.avisoEm?'Aviso em '+fmtDate(r.avisoEm):''} ${r.pagamentoEm?' · Pagamento em '+fmtDate(r.pagamentoEm):''}</span>
+ ${vacEdit()?`<div class="acts"><button class="btn ghost sm" onclick="A.editFerias(${arg})">${ICONS.edit} Editar férias</button><button class="btn danger sm" onclick="A.delFerias(${arg})">Excluir</button></div>`:''}</div></div>`
+}
 function vFeriasNew(){
-  const rows=[...(DB.ferias||[])].sort((a,b)=>String(a.janelaInicio||a.inicio||"9999").localeCompare(String(b.janelaInicio||b.inicio||"9999")));
-  const aprovadas=rows.filter(r=>r.status==="Aprovada").length, pendentes=rows.filter(r=>r.status!=="Aprovada"&&r.status!=="Cancelada").length;
-  return `<div class="h1">Férias</div><div class="sub">Organize a janela informada pela contabilidade, as opções do funcionário e a decisão da empresa.</div>
-  <div class="stats"><div class="stat"><div class="n">${rows.length}</div><div class="l">Cadastros</div></div><div class="stat accent"><div class="n">${aprovadas}</div><div class="l">Aprovadas</div></div><div class="stat"><div class="n">${pendentes}</div><div class="l">Pendentes</div></div></div>
-  <div class="secttl"><h3>Programação de férias</h3><button class="btn" onclick="A.editFerias(-1)">${ICONS.plus} Nova férias</button></div>
-  <div class="grid ferias-grid">${rows.map(r=>{const ps=feriasPeriodos(r), total=feriasTotal(r), emp=r.opcaoEmpresa, f=getF(r.funcionarioId), aprovadas=ps.filter(p=>p.status==="Aprovada").length;return `<div class="card"><div class="secttl"><div style="display:flex;align-items:center;gap:10px;min-width:0">${f?avatarHtml(f,"sm"):""}<div class="inf"><b>${esc(feriasNome(r))}</b><span>${r.periodosOficiais?.length?`${fmtDate(r.inicio)} a ${fmtDate(r.fim)} · ${r.dias||total} dias oficiais`:`${total} dia(s) escolhidos pelo funcionário`}</span></div></div>${feriasBadge(r.status||"Planejada")}</div>${aprovadas?`<div class="ferias-status-alert">✅ <span><strong>${aprovadas} data(s) confirmada(s)</strong> — confira abaixo as datas aprovadas e as que ainda aguardam decisão.</span></div>`:""}
-    <div class="meta-grid"><div><small>Janela da contabilidade</small><b>${fmtDate(r.janelaInicio)} a ${fmtDate(r.janelaFim)}</b></div><div><small>Total das opções</small><b>${total}/30 dias</b></div></div>
-    ${total<30?`<div class="sub" style="margin-top:8px;color:var(--warn)">Ainda faltam ${30-total} dia(s); cadastre o próximo período.</div>`:""}
-    <div style="margin-top:12px"><b>Opções do funcionário</b>${ps.map((p,i)=>`<div class="rowitem ${p.status==="Aprovada"?"ferias-confirmada":"ferias-a-confirmar"}"><div class="inf"><b>${p.status==="Aprovada"?"✅ ":""}${fmtDate(p.inicio)} a ${fmtDate(p.fim)} · ${feriasDias(p)} dia(s)</b><span>${feriasBadge(p.status)} · ${p.status==="Aprovada"?"Data confirmada e fechada":`A confirmar · ${esc(p.situacao||"Pode mudar")}`}${p.observacao?` · ${esc(p.observacao)}`:""}</span>${feriasAnexosButtons(r,p)}</div><div class="acts">${p.status==="Aprovada"||p.status==="Recusada"?`<button class="btn sm" style="background:#2563eb" onclick="A.reverFeriasOpcao('${r.id}',${i})">Rever</button>`:`<button class="btn sm" style="background:#15803d" onclick="A.aprovarFeriasOpcao('${r.id}',${i})">Aprovar</button><button class="btn sm" style="background:#b91c1c" onclick="A.recusarFeriasOpcao('${r.id}',${i})">Recusar</button>`}</div></div>`).join("")||`<div class="empty">Nenhuma opção informada</div>`}</div>
-    <div style="margin-top:12px"><b>Escolha da empresa</b>${emp?.inicio?`<div class="rowitem"><div class="inf"><b>${fmtDate(emp.inicio)} a ${fmtDate(emp.fim)} · ${feriasDias(emp)} dia(s)</b><span>${feriasBadge(emp.status)}</span></div><div class="acts">${emp.status==="Aprovada"||emp.status==="Recusada"?`<button class="btn sm" style="background:#2563eb" onclick="A.reverFeriasEmpresa('${r.id}')">Rever</button>`:`<button class="btn sm" style="background:#15803d" onclick="A.aprovarFeriasEmpresa('${r.id}')">Aprovar empresa</button><button class="btn sm" style="background:#b91c1c" onclick="A.recusarFeriasEmpresa('${r.id}')">Recusar</button>`}</div></div>`:`<div class="empty">Nenhuma data da empresa informada</div>`}</div>
-    ${r.observacoes?`<div class="sub" style="margin-top:10px">${esc(r.observacoes)}</div>`:""}<div class="acts" style="margin-top:12px"><button class="btn ghost sm" onclick="A.editFerias('${r.id}')">${ICONS.edit} Editar</button><button class="btn ghost sm" onclick="A.delFerias('${r.id}')">${ICONS.del} Excluir</button></div></div>`;}).join("")||`<div class="empty card">Nenhum período cadastrado. Clique em “Nova férias” para começar.</div>`}</div>`;
+ const rows=[...(DB.ferias||[])].sort((a,b)=>Number(vacationDecision(b))-Number(vacationDecision(a))||String(a.janelaFim||'9999').localeCompare(b.janelaFim||'9999')||feriasNome(a).localeCompare(feriasNome(b)));
+ const filters=S.vacFilters??={q:'',status:'',year:''};
+ const years=[...new Set(rows.flatMap(r=>[r.janelaInicio||r.inicio,r.janelaFim||r.fim]).filter(Boolean).map(x=>x.slice(0,4)))].sort().reverse();
+ if(!years.includes(filters.year))filters.year='';
+ const option=(v,label,current)=>`<option value="${esc(v)}" ${v===current?'selected':''}>${esc(label)}</option>`;
+ return `<div class="vac-page"><div class="secttl"><div class="h1">Férias</div>${vacEdit()?`<button class="btn" onclick="A.editFerias(-1)">${ICONS.plus} Cadastrar férias</button>`:''}</div>
+ <div class="vac-filters"><input type="search" id="vac-q" value="${esc(filters.q)}" placeholder="Buscar por nome ou matrícula" aria-label="Buscar funcionário" oninput="vacFilter()">
+ <select aria-label="Situação" id="vac-state" onchange="vacFilter()">${option('','Situação',filters.status)}${option('decision','Aguardando decisão',filters.status)}${FERIAS_STATUS.map(k=>option(k,k,filters.status)).join('')}</select>
+ <select aria-label="Ano da janela" id="vac-year" onchange="vacFilter()">${option('','Ano',filters.year)}${years.map(y=>option(y,y,filters.year)).join('')}</select>
+ <button id="vac-clear" class="btn ghost" onclick="vacFilter(true)">Limpar</button></div>
+ <div class="vac-summary"><span role="status" id="vac-count"></span><button class="btn sec sm" onclick="document.getElementById('vac-state').value='decision';vacFilter()">Aguardando decisão · ${rows.filter(vacationDecision).length}</button></div>
+ <div class="vac-list"><div class="vac-line vac-heading"><span>Funcionário</span><span>Janela contábil</span><span>Férias confirmadas</span><span>Situação</span></div>
+ ${rows.map(r=>{
+ const f=getF(r.funcionarioId),needs=vacationDecision(r);
+ return `<details class="vac-record" data-person="${esc(searchKey(feriasNome(r)+' '+r.funcionarioId))}" data-state="${esc(r.status||'Planejada')}" data-decision="${needs}" data-years="${[r.janelaInicio||r.inicio,r.janelaFim||r.fim].map(x=>esc(x?.slice(0,4))).join(' ')}" data-key="${esc(r.id)}" ${S.vacOpen===r.id?'open':''} ontoggle="if(this.open)S.vacOpen=this.dataset.key;else if(S.vacOpen===this.dataset.key)S.vacOpen=null">
+ <summary class="vac-line"><span class="vac-who">${f?avatarHtml(f,'sm'):''}<span><b>${esc(feriasNome(r))}</b><small>${esc(r.funcionarioId)} · ${feriasTotal(r)} dias solicitados</small></span></span>
+ <span><small>Janela contábil</small>${vacWindow(r)}</span><span class="vac-dates"><small>Férias confirmadas</small>${vacDates(r)}</span><span>${feriasBadge(r.status||'Planejada')}${needs?'<small class="vac-await">Aguardando decisão</small>':''}</span></summary>${vacDetails(r)}</details>`
+ }).join('')}<div class="empty" id="vac-empty" hidden>${rows.length?'Nenhum resultado com esses filtros.':'Nenhuma janela de férias cadastrada.'}</div></div></div>`
 }
-function vFerias(){
-  const rows=[...(DB.ferias||[])].sort((a,b)=>String(a.inicio||"9999").localeCompare(String(b.inicio||"9999")));
-  const hoje=new Date().toISOString().slice(0,10);
-  const proximas=rows.filter(r=>r.status!=="Cancelada"&&r.inicio>=hoje).length;
-  const emCurso=rows.filter(r=>r.status!=="Cancelada"&&r.inicio<=hoje&&r.fim>=hoje).length;
-  const diasPlanejados=rows.filter(r=>r.status!=="Cancelada").reduce((s,r)=>s+feriasDias(r),0);
-  return `<div class="h1">Férias</div>
-  <div class="sub">Planeje períodos, acompanhe aprovações e mantenha o histórico de férias em um só lugar.</div>
-  <div class="stats"><div class="stat"><div class="n">${proximas}</div><div class="l">Próximos períodos</div></div><div class="stat accent"><div class="n">${emCurso}</div><div class="l">Em férias hoje</div></div><div class="stat"><div class="n">${diasPlanejados}</div><div class="l">Dias registrados</div></div></div>
-  <div class="secttl"><h3>Programação de férias</h3><button class="btn" onclick="A.editFerias(-1)">${ICONS.plus} Nova férias</button></div>
-  <div class="card" style="margin-bottom:14px"><div class="sub">Período aquisitivo, concessivo, datas efetivas, abono, 13º, aviso e pagamento.</div></div>
-  <div class="grid">${rows.map(r=>{const d=feriasDias(r), f=getF(r.funcionarioId);return `<div class="card"><div class="secttl"><div style="display:flex;align-items:center;gap:10px;min-width:0">${f?avatarHtml(f,"sm"):""}<div class="inf"><b>${esc(feriasNome(r))}</b><span>${fmtDate(r.inicio)} a ${fmtDate(r.fim)} · ${d} dia${d===1?"":"s"}</span></div></div><span class="badge ${FERIAS_STATUS_CLR[r.status]||"b-gray"}">${esc(r.status||"Planejada")}</span></div><div class="meta-grid"><div><small>Aquisitivo</small><b>${fmtDate(r.aquisitivoInicio)} a ${fmtDate(r.aquisitivoFim)}</b></div><div><small>Concessivo</small><b>${fmtDate(r.concessivoInicio)} a ${fmtDate(r.concessivoFim)}</b></div><div><small>Abono</small><b>${r.abonoDias||0} dia(s)</b></div><div><small>13º antecipado</small><b>${r.adiantamento13?"Sim":"Não"}</b></div></div>${r.observacoes?`<div class="sub" style="margin-top:10px">${esc(r.observacoes)}</div>`:""}<div class="acts" style="margin-top:12px"><button class="btn ghost sm" onclick="A.editFerias('${esc(r.id)}')">${ICONS.edit} Editar</button><button class="btn ghost sm" onclick="A.delFerias('${esc(r.id)}')">${ICONS.del} Excluir</button></div></div>`;}).join("")||`<div class="empty card">Nenhum período cadastrado. Clique em “Nova férias” para começar.</div>`}</div>`;
+function vacFilter(clear=false){
+ const find=id=>document.getElementById('vac-'+id);
+ if(!find('q'))return;
+ if(clear)for(const key of ['q','state','year'])find(key).value='';
+ const {q,status,year}=S.vacFilters={q:find('q').value,status:find('state').value,year:find('year').value};
+ let n=0;
+ for(const row of document.querySelectorAll('.vac-record')){
+ const d=row.dataset;
+ row.hidden=!d.person.includes(searchKey(q))||!!status&&(status==='decision'?d.decision!=='true':status!==d.state)||!!year&&!d.years.includes(year);
+ if(!row.hidden)n++;
+ }
+ find('clear').hidden=!(q||status||year);
+ find('count').textContent=n+(n===1?' registro':' registros');
+ find('empty').hidden=n>0
 }
-
 function vFicha(){
   const f = getF(S.fichaId);
   if(!f) return `<div class="empty card">Funcionário não encontrado</div>`;
@@ -1364,6 +1532,7 @@ function vMais(){
   return `
   <div class="h1">Mais opções</div>
   <div class="sub">Ferramentas e configurações</div>
+  <div class="more-mobile">${NAV.filter(n=>["tabela","mapa","proj","cargos","library"].includes(n.v)&&(n.v!=="library"||canUseLibrary())).map(n=>`<button class="btn" onclick="go('${n.v}')">${ICONS[n.ic]}${n.l}</button>`).join('')}</div>
   <div class="card"><a href="./canal.html" target="_blank" rel="noreferrer">Canal de ética · enviar ou consultar relato</a> <button class="btn sm" onclick="A.relatos()">Relatos reservados · apuração</button></div>
   <div class="grid">
     <div class="card rowitem" style="cursor:pointer;border-bottom:none" onclick="A.exportar()">${ICONS.xls}<div class="inf"><b>Exportar Excel</b><span>Baixa uma planilha com todos os dados</span></div></div>
@@ -1424,6 +1593,119 @@ function bindEmployeeLevels(ov,values){
  role.addEventListener('change',refresh);company.addEventListener('change',refresh);level.addEventListener('change',show);
  refresh();
 }
+function rhEditor(ov){
+ const modal=ov.querySelector('.modal'),actions=modal.querySelector(':scope > .acts'),cancel=actions.querySelector('[data-x]'),save=actions.querySelector('[data-ok]');
+ modal.classList.add('rh-editor');modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');modal.setAttribute('aria-label',modal.querySelector('h3').textContent);
+ let dirty=false;
+ const prior=document.activeElement;
+ const token='rh-'+Date.now();
+ const push=()=>history.pushState({rhEditor:token},'');
+ push();
+ const back=()=>{if(!ov.isConnected)return;close();if(ov.isConnected)push()};
+ window.addEventListener('popstate',back);
+ const cleanup=new MutationObserver(()=>{
+ if(ov.isConnected)return;
+ cleanup.disconnect();window.removeEventListener('popstate',back);
+ if(history.state?.rhEditor===token)history.back()
+ });
+ cleanup.observe(document.body,{childList:true});
+ const close=()=>{if(!save.disabled&&(!dirty||confirm('Descartar as alterações ainda não salvas?'))){ov.remove();prior?.focus()}};
+ cancel.onclick=close;
+ ov.addEventListener('input',()=>dirty=true);
+ ov.addEventListener('change',()=>dirty=true);
+ ov.addEventListener('keydown',ev=>{if(ev.key==='Escape'){ev.preventDefault();close()}});
+ ov.addEventListener('click',ev=>{if(ev.target===ov){ev.stopImmediatePropagation();close()}},true);
+ const error=document.createElement('div');error.setAttribute('role','alert');actions.prepend(error);
+ const handler=save.onclick;
+ save.onclick=async()=>{
+ if(save.disabled)return;
+ const email=modal.querySelector('#ff_loginEmail');
+ if(email&&modal.querySelector('#ff_perfilRh').value==='FUNCIONARIO'&&(!email.value.trim()||!email.validity.valid)){email.focus();error.textContent='Confira o e-mail de acesso.';return}
+ save.disabled=true;error.textContent='';
+ try{await handler()}catch(err){error.textContent=err.message||'Não foi possível salvar.'}
+ finally{save.disabled=false}
+ };
+ for(const field of modal.querySelectorAll('.fld')){
+ const label=field.querySelector('label'),input=field.querySelector('input,textarea,select');
+ if(label&&input&&!input.disabled)label.htmlFor=input.id
+ }
+ modal.querySelector('input:not(:disabled),select:not(:disabled),textarea')?.focus({preventScroll:true})
+}
+function rhGroup(grid,title,fields,fold=false){
+ const section=document.createElement(fold?'details':'section');
+ section.className='rh-group full';section.innerHTML=(fold?'<summary>'+title+'</summary>':'<h4>'+title+'</h4>')+'<div class="fgrid"></div>';
+ const inner=section.lastElementChild;
+ for(const el of fields)if(el)inner.append(el);
+ if(inner.children.length)grid.append(section);
+ return section
+}
+function staffGroups(ov,fields){
+ const grid=ov.querySelector('.fgrid'),field=k=>ov.querySelector('#ff_'+k)?.closest('.fld');
+ const group=(t,keys)=>rhGroup(grid,t,keys.map(field));
+ if(field('perfilRh')){
+ group('Identificação e vínculo',['nome','status','empresa','cargo','nivel','dataAdmissao','dataDemissao']);
+ group(field('_curriculo')?'Contato e currículo':'Perfil profissional',['telefone','email','linkedin','_curriculo']);
+ group('Acesso ao Portal',['perfilRh','loginEmail']);
+ const profile=ov.querySelector('#ff_perfilRh');
+ const show=()=>field('loginEmail').hidden=profile.value!=='FUNCIONARIO';
+ profile.addEventListener('change',show);show();
+ }else if(field('telefonePessoal')){
+ group('Contato',['telefonePessoal','emailPessoal','telefoneProfissional','emailProfissional','endereco']);
+ group('Identificação',['nascimento','cpf','rg','estadoCivil','tipoSanguineo']);
+ group('Observações',['observacoes']);
+ }
+ for(const k of ['telefone','telefonePessoal','telefoneProfissional','cpf']){const el=ov.querySelector('#ff_'+k);if(el)el.inputMode=k==='cpf'?'numeric':'tel'}
+}
+function vacationForm(ov,r){
+ const grid=ov.querySelector('.fgrid'),q=k=>ov.querySelector('#fx_'+k),field=k=>q(k).closest('.fld');
+ const windowFields=[field('busca'),field('ji'),field('jf'),field('st')];
+ windowFields[0].classList.remove('full');field('st').style.gridRow='1';field('st').style.gridColumn='2';
+ q('func').setAttribute('aria-label','Funcionário');
+ q('busca').placeholder='Nome ou matrícula';
+ if(r){q('busca').disabled=true;q('busca').hidden=true;q('func').disabled=true;windowFields[0].querySelector('label').htmlFor='fx_func'}
+ rhGroup(grid,'Funcionário e janela contábil',windowFields);
+ const block=field('periodos'),items=[...q('periodos').children];
+ block.querySelector('label').remove();block.lastElementChild.remove();
+ const group=rhGroup(grid,'Períodos do funcionário',[block]);
+ const count=document.createElement('div');count.setAttribute('role','status');count.className='vac-total';group.querySelector('h4').after(count);
+ const add=document.createElement('button');add.type='button';add.className='btn sm';add.textContent='+ Adicionar período';
+ const update=()=>{
+ let total=0;
+ items.forEach((el,i)=>{
+ const start=q('i'+i),end=q('f'+i);
+ total+=feriasDias({inicio:start.value,fim:end.value});
+ start.min=q('ji').value;end.min=start.value||q('ji').value;start.max=end.max=q('jf').value;
+ });
+ count.textContent=total+' de 30 dias informados · '+(total<=30?(30-total)+' restantes':(total-30)+' acima do total');
+ add.hidden=items.every(el=>!el.hidden)
+ };
+ items.forEach((el,i)=>{
+ el.hidden=i>0&&!q('i'+i).value&&!q('f'+i).value;
+ el.className='vac-period';el.removeAttribute('style');
+ const [start,end,days,condition,note,files]=el.children;
+ note.removeAttribute('style');
+ const more=document.createElement('details');more.className='full';
+ more.innerHTML='<summary>Situação, observação e anexos'+(r?.opcoesFuncionario?.[i]?.anexos?.length?' · '+r.opcoesFuncionario[i].anexos.length:'')+'</summary><div class="fgrid"></div>';
+ more.lastElementChild.append(condition,note,files);el.append(more);
+ if(r?.opcoesFuncionario?.[i]?.status==='Aprovada'){
+ q('i'+i).readOnly=q('f'+i).readOnly=true;q('c'+i).disabled=true;
+ more.firstChild.textContent='Período aprovado · use Rever para mudar as datas';
+ }
+ for(const child of [start,end,condition,note]){
+ const input=child.querySelector('input,select');input.setAttribute('aria-label',child.querySelector('small').textContent+' · período '+(i+1))
+ }
+ });
+ add.onclick=()=>{const next=items.find(el=>el.hidden);if(next){next.hidden=false;next.querySelector('input').focus();update()}};
+ block.append(add);grid.addEventListener('input',update);update();
+ field('ei').previousElementSibling.remove();
+ const company=rhGroup(grid,'Proposta da empresa',[field('ei'),field('ef')],true);
+ company.open=!!r?.opcaoEmpresa?.inicio;
+ if(r?.opcaoEmpresa?.status==='Aprovada')q('ei').readOnly=q('ef').readOnly=true;
+ rhGroup(grid,'Períodos aquisitivo e concessivo',['ai','af','ci','cf'].map(field),true);
+ rhGroup(grid,'Abono, 13º e pagamento',['ab','13','av','pg'].map(field),true);
+ rhGroup(grid,'Observações',[field('obs')],true).open=!!r?.observacoes;
+ rhEditor(ov);
+}
 function openForm(title, fields, values, onSave){
   const ov = document.createElement("div"); ov.className="overlay";
   ov.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="fgrid">
@@ -1448,7 +1730,7 @@ function openForm(title, fields, values, onSave){
       const el = ov.querySelector("#ff_"+f.k);
       if(f.type==="multiselect") out[f.k] = [...el.querySelectorAll("input:checked")].map(i=>i.value);
       else out[f.k] = f.type==="file" ? (el.files[0]||null) : (el.value.trim()||null);
-      if(f.req && (f.type==="multiselect" ? !out[f.k].length : !out[f.k])){ toast("Preencha: "+f.label); return; }
+      if(f.req && (f.type==="multiselect" ? !out[f.k].length : !out[f.k])){ el.focus();const msg=ov.querySelector('[role=alert]');if(msg)msg.textContent='Preencha '+f.label;else toast("Preencha: "+f.label); return; }
     }
     ov.querySelector("[data-ok]").disabled = true;
     const ok = await onSave(out);
@@ -1456,6 +1738,9 @@ function openForm(title, fields, values, onSave){
     else ov.querySelector("[data-ok]").disabled = false;
   };
   ov.addEventListener("input", e=>{ const k = e.target.dataset ? e.target.dataset.mask : ""; if(k) e.target.value = fmtMask(e.target.value, k); });
+  if(fields.some(f=>f.employeeLevel||f.k==='telefonePessoal')){
+    staffGroups(ov,fields);rhEditor(ov);
+  }
   if(fields.some(f=>f.employeeLevel))bindEmployeeLevels(ov,values);
   return ov;
 }
@@ -2007,40 +2292,13 @@ A.delProj = id=>{ const p=getProj(id); confirmar(`Excluir o projeto “${p.nome}
 A.delCli = id=>{ const c=getCli(id); const n=DB.projetos.filter(p=>projClientes(p).some(x=>x.id===id)).length; confirmar(`Excluir o cliente “${c.nome}”?${n?` ${n} projeto(s) ficarão sem esse cliente.`:""}`, async ()=>{ DB.clientes = DB.clientes.filter(x=>x.id!==id); DB.projetos.forEach(p=>{ if(Array.isArray(p.clientes)) p.clientes=p.clientes.filter(x=>x!==id); if(p.clienteId===id) p.clienteId=(p.clientes&&p.clientes[0])||null; }); if(await saveDB()) toast("✅ Excluído"); }); };
 A.delCargo = i=> confirmar(`Excluir o nível ${DB.cargos[i]?.nivel||""} de ${DB.cargos[i]?.cargo||"cargo"}?`, async ()=>{ DB.cargos.splice(i,1); if(await saveDB()) toast("✅ Excluído"); });
 A.delRegra = i=> confirmar("Excluir esta regra de referência?", async ()=>{ DB.regrasSalario.splice(i,1); if(await saveDB()) toast("✅ Excluído"); });
-A.delFerias = id=> confirmar("Excluir este período de férias?", async ()=>{ DB.ferias=DB.ferias.filter(r=>r.id!==id); if(await saveDB()) toast("✅ Período excluído"); });
+A.delFerias = id=>{const r=DB.ferias.find(x=>x.id===id);if(!r||!vacEdit())return;confirmar('Excluir as férias de '+feriasNome(r)+' ('+vacWindow(r)+') e todos os períodos deste registro?',async()=>{const rows=DB.ferias;DB.ferias=rows.filter(x=>x!==r);if(await saveDB())toast("Férias excluídas");else DB.ferias=rows})};
 A.editFerias = id=>{
+  if(!vacEdit())return;
   const r=id!==-1?(DB.ferias||[]).find(x=>x.id===id):null;
-  const opts=DB.funcionarios.filter(f=>f.status!=="Demitido"&&f.status!=="Não Contratado").sort((a,b)=>a.nome.localeCompare(b.nome)).map(f=>[f.id,f.nome]);
-  openForm(r?"Editar férias":"Cadastrar férias",[
-    {k:"funcionarioId",label:"Funcionário",type:"select",opts,req:1,full:1},
-    {k:"aquisitivoInicio",label:"Período aquisitivo — início",type:"date"},
-    {k:"aquisitivoFim",label:"Período aquisitivo — fim",type:"date"},
-    {k:"concessivoInicio",label:"Período concessivo — início",type:"date"},
-    {k:"concessivoFim",label:"Período concessivo — fim",type:"date"},
-    {k:"inicio",label:"Férias — início",type:"date",req:1},
-    {k:"fim",label:"Férias — fim",type:"date",req:1},
-    {k:"dias",label:"Dias de férias",type:"number",req:1,ph:"Calculado pelas datas; ajuste se houver divisão"},
-    {k:"abonoDias",label:"Abono pecuniário (dias)",type:"number",ph:"Ex.: 10"},
-    {k:"adiantamento13",label:"Adiantamento do 13º",type:"select",opts:[["","Não informado"],["true","Sim"],["false","Não"]]},
-    {k:"status",label:"Status",type:"select",opts:FERIAS_STATUS.map(x=>[x,x])},
-    {k:"avisoEm",label:"Aviso comunicado em",type:"date"},
-    {k:"pagamentoEm",label:"Pagamento previsto/realizado em",type:"date"},
-    {k:"observacoes",label:"Observações",type:"textarea"},
-  ],r||{status:"Planejada",adiantamento13:"",abonoDias:0},async v=>{
-    const a=new Date((v.inicio||"")+"T12:00"),b=new Date((v.fim||"")+"T12:00");
-    if(!v.inicio||!v.fim||Number.isNaN(a.getTime())||Number.isNaN(b.getTime())||b<a){toast("Informe um intervalo de férias válido");return false;}
-    v.dias=Math.floor((b-a)/86400000)+1;
-    v.abonoDias=v.abonoDias?Number(v.abonoDias):0;
-    v.adiantamento13=v.adiantamento13==="true";
-    if(r)Object.assign(r,v);else DB.ferias.push({id:uid(),criadoEm:new Date().toISOString(),...v});
-    if(await saveDB())toast("✅ Férias salvas");
-  });
-};
-/* fluxo completo de férias: janela contábil, até três períodos e decisões */
-A.editFerias = id=>{
-  const r=id!==-1?(DB.ferias||[]).find(x=>x.id===id):null;
+  if(id!==-1&&!r)return;
   const ps=feriasPeriodos(r||{}); while(ps.length<3) ps.push({});
-  const opts=DB.funcionarios.filter(f=>f.status!=="Demitido"&&f.status!=="Não Contratado").sort((a,b)=>a.nome.localeCompare(b.nome));
+  const opts=DB.funcionarios.filter(f=>f.id===r?.funcionarioId||(f.status!=="Demitido"&&f.status!=="Não Contratado")).sort((a,b)=>a.nome.localeCompare(b.nome));
   const ov=document.createElement("div"); ov.className="overlay";
   ov.innerHTML=`<div class="modal"><h3>${r?"Editar férias":"Cadastrar férias"}</h3><div class="fgrid">
     <div class="fld full"><label>Funcionário *</label><input id="fx_busca" placeholder="Pesquisar funcionário" value="${esc(getF(r?.funcionarioId)?.nome||"")}"><select id="fx_func"><option value="">Selecione</option>${opts.map(f=>`<option value="${f.id}" ${r?.funcionarioId===f.id?"selected":""}>${esc(f.nome)}${f.cargo?` · ${esc(f.cargo)}`:""}</option>`).join("")}</select></div>
@@ -2053,22 +2311,29 @@ A.editFerias = id=>{
     <div class="fld full"><label>Escolha da empresa</label></div><div class="fld"><label>Início da empresa</label><input id="fx_ei" type="date" value="${esc(r?.opcaoEmpresa?.inicio||"")}"></div><div class="fld"><label>Fim da empresa</label><input id="fx_ef" type="date" value="${esc(r?.opcaoEmpresa?.fim||"")}"></div>
     <div class="fld"><label>Aquisitivo — início</label><input id="fx_ai" type="date" value="${esc(r?.aquisitivoInicio||"")}"></div><div class="fld"><label>Aquisitivo — fim</label><input id="fx_af" type="date" value="${esc(r?.aquisitivoFim||"")}"></div><div class="fld"><label>Concessivo — início</label><input id="fx_ci" type="date" value="${esc(r?.concessivoInicio||"")}"></div><div class="fld"><label>Concessivo — fim</label><input id="fx_cf" type="date" value="${esc(r?.concessivoFim||"")}"></div>
     <div class="fld"><label>Abono pecuniário (dias)</label><input id="fx_ab" type="number" min="0" max="10" value="${esc(r?.abonoDias??0)}"></div><div class="fld"><label>Adiantamento do 13º</label><select id="fx_13"><option value="">Não informado</option><option value="true" ${r?.adiantamento13===true?"selected":""}>Sim</option><option value="false" ${r?.adiantamento13===false&&r?"selected":""}>Não</option></select></div><div class="fld"><label>Aviso comunicado em</label><input id="fx_av" type="date" value="${esc(r?.avisoEm||"")}"></div><div class="fld"><label>Pagamento previsto/realizado</label><input id="fx_pg" type="date" value="${esc(r?.pagamentoEm||"")}"></div><div class="fld"><label>Status</label><select id="fx_st">${FERIAS_STATUS.map(s=>`<option ${s===(r?.status||"Planejada")?"selected":""}>${s}</option>`).join("")}</select></div><div class="fld full"><label>Observações</label><textarea id="fx_obs">${esc(r?.observacoes||"")}</textarea></div>
-  </div><div class="acts"><button class="btn ghost" data-x>Cancelar</button><button class="btn" data-ok>Salvar</button></div></div>`;
+  </div><div class="acts"><button class="btn ghost" data-x>Cancelar</button><button class="btn" data-ok>Salvar férias</button></div></div>`;
   document.body.appendChild(ov);
   const q=s=>ov.querySelector(s), calc=()=>{[0,1,2].forEach(i=>{const a=q(`#fx_i${i}`).value,b=q(`#fx_f${i}`).value;q(`#fx_d${i}`).textContent=(a&&b?feriasDias({inicio:a,fim:b}):0)+" d";});};
-  q("#fx_busca").oninput=()=>{const t=q("#fx_busca").value.toLowerCase();[...q("#fx_func").options].forEach(o=>o.hidden=!!o.value&&!o.textContent.toLowerCase().includes(t));};
-  ["#fx_i0","#fx_f0","#fx_i1","#fx_f1","#fx_i2","#fx_f2"].forEach(s=>q(s).oninput=calc); const calcJanela=()=>{const v=q("#fx_ji").value;if(!v){q("#fx_jf").value="";return;}const d=new Date(v+"T12:00:00");d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);q("#fx_jf").value=d.toISOString().slice(0,10);};q("#fx_ji").oninput=calcJanela;calcJanela();calc();
+  q("#fx_busca").oninput=()=>{const t=searchKey(q("#fx_busca").value),sel=q("#fx_func");[...sel.options].forEach(o=>o.hidden=!!o.value&&!searchKey(o.textContent+" "+o.value).includes(t));const matches=[...sel.options].filter(o=>o.value&&!o.hidden);sel.value=t&&matches.length===1?matches[0].value:"";};
+  ["#fx_i0","#fx_f0","#fx_i1","#fx_f1","#fx_i2","#fx_f2"].forEach(s=>q(s).oninput=calc); const calcJanela=()=>{const v=q("#fx_ji").value;if(!v){q("#fx_jf").value="";return;}const d=new Date(v+"T12:00:00");d.setFullYear(d.getFullYear()+1);d.setDate(d.getDate()-1);q("#fx_jf").value=d.toISOString().slice(0,10);};q("#fx_ji").oninput=calcJanela;if(!r?.janelaFim)calcJanela();calc();
   q("[data-x]").onclick=()=>ov.remove(); ov.addEventListener("click",e=>{if(e.target===ov)ov.remove();});
   q("[data-ok]").onclick=async()=>{
+    const fieldError=(el,msg)=>{if(el){const group=el.closest('details');if(group)group.open=true;el.focus()}q('[role=alert]').textContent=msg};
     const feriasId=r?.id||uid(),novosEnviados=[];
-    const v={funcionarioId:q("#fx_func").value,janelaInicio:q("#fx_ji").value,janelaFim:q("#fx_jf").value,aquisitivoInicio:q("#fx_ai").value||null,aquisitivoFim:q("#fx_af").value||null,concessivoInicio:q("#fx_ci").value||null,concessivoFim:q("#fx_cf").value||null,abonoDias:Number(q("#fx_ab").value||0),adiantamento13:q("#fx_13").value==="true",avisoEm:q("#fx_av").value||null,pagamentoEm:q("#fx_pg").value||null,status:q("#fx_st").value,observacoes:q("#fx_obs").value.trim()||null};
-    if(!v.funcionarioId||!v.janelaInicio||!v.janelaFim||v.janelaFim<v.janelaInicio){toast("Informe funcionário e janela contábil válida");return;}
-    for(let i=0;i<3;i++){const a=q(`#fx_i${i}`).value,b=q(`#fx_f${i}`).value,novos=[...q(`#fx_an${i}`).files],anterior=r?.opcoesFuncionario?.find(x=>x.inicio===a&&x.fim===b)||r?.opcoesFuncionario?.[i],existentes=Array.isArray(anterior?.anexos)?anterior.anexos.length:0;if(!a&&!b){if(novos.length){toast(`Informe as datas do período ${i+1} antes de anexar arquivos`);return;}continue;}if(!a||!b||b<a||!feriasFaixa(v,a)||!feriasFaixa(v,b)){toast(`Período ${i+1} fora da janela contábil ou inválido`);return;}if(existentes+novos.length>2){toast(`O período ${i+1} aceita no máximo 2 arquivos`);return;}if(novos.some(file=>file.size>10*1024*1024)){toast(`Cada arquivo do período ${i+1} deve ter no máximo 10 MB`);return;}}
-    const funcionario=getF(v.funcionarioId); v.opcoesFuncionario=[];
+    const v={funcionarioId:r?.funcionarioId||q("#fx_func").value,janelaInicio:q("#fx_ji").value,janelaFim:q("#fx_jf").value,aquisitivoInicio:q("#fx_ai").value||null,aquisitivoFim:q("#fx_af").value||null,concessivoInicio:q("#fx_ci").value||null,concessivoFim:q("#fx_cf").value||null,abonoDias:Number(q("#fx_ab").value||0),adiantamento13:q("#fx_13").value===""?null:q("#fx_13").value==="true",avisoEm:q("#fx_av").value||null,pagamentoEm:q("#fx_pg").value||null,status:q("#fx_st").value,observacoes:q("#fx_obs").value.trim()||null};
+    if(!v.funcionarioId||!v.janelaInicio||!v.janelaFim||v.janelaFim<v.janelaInicio){fieldError(q(v.funcionarioId?"#fx_ji":"#fx_func"),"Informe o funcionário e o início da janela.");return;}
+    for(let i=0;i<3;i++){const a=q(`#fx_i${i}`).value,b=q(`#fx_f${i}`).value,novos=[...q(`#fx_an${i}`).files],anterior=r?.opcoesFuncionario?.find(x=>x.inicio===a&&x.fim===b)||r?.opcoesFuncionario?.[i],existentes=Array.isArray(anterior?.anexos)?anterior.anexos.length:0;if(!a&&!b){if(novos.length){toast(`Informe as datas do período ${i+1} antes de anexar arquivos`);return;}continue;}if(!a||!b||b<a||!feriasFaixa(v,a)||!feriasFaixa(v,b)){fieldError(q("#fx_i"+i),`Confira as datas do período ${i+1} e a janela contábil.`);return;}if(existentes+novos.length>2){toast(`O período ${i+1} aceita no máximo 2 arquivos`);return;}if(novos.some(file=>file.size>10*1024*1024)){toast(`Cada arquivo do período ${i+1} deve ter no máximo 10 MB`);return;}}
+    if(!q("#fx_ab").checkValidity()){fieldError(q("#fx_ab"),"Confira o abono de 0 a 10 dias.");return;}
+    const ei=q("#fx_ei").value,ef=q("#fx_ef").value;
+    if((ei||ef)&&(!ei||!ef||ef<ei||!feriasFaixa(v,ei)||!feriasFaixa(v,ef))){fieldError(q("#fx_ei"),"Confira o período da empresa dentro da janela.");return;}
+    for(let i=0;i<3;i++){
+      if(ps[i]?.anexos?.length&&!q("#fx_i"+i).value){fieldError(q("#fx_i"+i),"Remova os anexos antes de limpar o período.");return;}
+    }
+    v.opcoesFuncionario=[];
     for(let i=0;i<3;i++){
       const a=q(`#fx_i${i}`).value,b=q(`#fx_f${i}`).value,novos=[...q(`#fx_an${i}`).files];
       if(!a&&!b){if(novos.length){toast(`Informe as datas do período ${i+1} antes de anexar arquivos`);return;}continue;}
-      if(!a||!b||b<a||!feriasFaixa(v,a)||!feriasFaixa(v,b)){toast(`Período ${i+1} fora da janela contábil ou inválido`);return;}
+      if(!a||!b||b<a||!feriasFaixa(v,a)||!feriasFaixa(v,b)){fieldError(q("#fx_i"+i),`Confira as datas do período ${i+1} e a janela contábil.`);return;}
       const anterior=r?.opcoesFuncionario?.find(x=>x.inicio===a&&x.fim===b)||r?.opcoesFuncionario?.[i];
       const anexos=Array.isArray(anterior?.anexos)?[...anterior.anexos]:[];
       if(anexos.length+novos.length>2){toast(`O período ${i+1} aceita no máximo 2 arquivos`);return;}
@@ -2082,9 +2347,10 @@ A.editFerias = id=>{
       }
       v.opcoesFuncionario.push({inicio:a,fim:b,dias:feriasDias({inicio:a,fim:b}),situacao:q(`#fx_c${i}`).value,observacao:q(`#fx_o${i}`).value.trim()||null,status:anterior?.status||"Pendente",anexos});
     }
-    const ei=q("#fx_ei").value,ef=q("#fx_ef").value;if((ei||ef)&&(!ei||!ef||ef<ei||!feriasFaixa(v,ei)||!feriasFaixa(v,ef))){toast("A escolha da empresa deve estar dentro da janela contábil");return;}v.opcaoEmpresa=ei&&ef?{inicio:ei,fim:ef,dias:feriasDias({inicio:ei,fim:ef}),status:r?.opcaoEmpresa?.status||"Pendente"}:null;
-    const total=v.opcoesFuncionario.reduce((s,x)=>s+x.dias,0); v.dias=0; v.inicio=null;v.fim=null;v.periodosOficiais=[];v.origemAprovacao=null; if(r)Object.assign(r,v); else DB.ferias.push({id:feriasId,criadoEm:new Date().toISOString(),...v}); if(await saveDB()){ov.remove();toast("✅ Férias salvas");render();}else{for(const a of novosEnviados){rhApi("/vacation-files?path="+encodeURIComponent(a.arquivo),{method:"DELETE"}).catch(()=>{});}}
+    v.opcaoEmpresa=ei&&ef?{inicio:ei,fim:ef,dias:feriasDias({inicio:ei,fim:ef}),status:r?.opcaoEmpresa?.status||"Pendente"}:null;
+    const before=r?{...r}:null; if(!r)Object.assign(v,{dias:0,inicio:null,fim:null,periodosOficiais:[],origemAprovacao:null}); if(r)Object.assign(r,v); else DB.ferias.push({id:feriasId,criadoEm:new Date().toISOString(),...v}); if(await saveDB()){ov.remove();toast("✅ Férias salvas");render();}else{if(r){for(const key of Object.keys(v))if(!(key in before))delete r[key];Object.assign(r,before);}else DB.ferias=DB.ferias.filter(item=>item.id!==feriasId);fieldError(null,"Não foi possível salvar. Revise e tente novamente.");for(const a of novosEnviados){rhApi("/vacation-files?path="+encodeURIComponent(a.arquivo),{method:"DELETE"}).catch(()=>{});}}
   };
+  vacationForm(ov,r);
 };
 A.aprovarFeriasOpcao=async(id,i)=>{const r=DB.ferias.find(x=>x.id===id),p=feriasPeriodos(r)[i];if(!r||!p)return;r.opcoesFuncionario[i].status="Aprovada";r.opcoesFuncionario[i].situacao="Fechada";r.periodosOficiais=r.opcoesFuncionario.filter(x=>x.status==="Aprovada");r.inicio=r.periodosOficiais.map(x=>x.inicio).sort()[0]||null;r.fim=r.periodosOficiais.map(x=>x.fim).sort().slice(-1)[0]||null;r.dias=r.periodosOficiais.reduce((s,x)=>s+feriasDias(x),0);r.origemAprovacao="Funcionario";r.status="Aprovada";if(await saveDB()){toast("✅ Período aprovado");render();}};
 A.recusarFeriasOpcao=async(id,i)=>{const r=DB.ferias.find(x=>x.id===id);if(!r?.opcoesFuncionario?.[i])return;r.opcoesFuncionario[i].status="Recusada";if(await saveDB()){toast("Opção recusada");render();}};
@@ -2203,7 +2469,7 @@ A.novoFunc = ()=> openForm("Novo funcionário ou candidato", fCadastro(), {statu
     DB.funcionarios=DB.funcionarios.filter(x=>x.id!==id);return false;
   }catch(e){toast("❌ Não foi possível cadastrar: "+(e.message||"erro"));return false;}finally{busy(false);}
 });
-A.editDados = id=>{ const f=getF(id); if(!f){toast("Funcionário não encontrado. Recarregue os dados.");return;} if(!f.pessoal)f.pessoal={};if(!Array.isArray(f.bancos))f.bancos=[];if(!Array.isArray(f.documentos))f.documentos=[];if(!Array.isArray(f.projetos))f.projetos=[]; openForm("Editar dados", fDados(f), f, async v=>{if(v.perfilRh==="FUNCIONARIO"&&!/^\S+@\S+\.\S+$/.test(String(v.loginEmail||""))){toast("Informe o e-mail exato que o funcionário usa no Portal.");return false;}v.loginEmail=v.perfilRh==="FUNCIONARIO"?String(v.loginEmail||"").trim().toLowerCase():null;Object.assign(f, v); if(await saveDB()) toast("✅ Salvo"); }); };
+A.editDados = id=>{ const f=getF(id); if(!f){toast("Funcionário não encontrado. Recarregue os dados.");return;} if(!f.pessoal)f.pessoal={};if(!Array.isArray(f.bancos))f.bancos=[];if(!Array.isArray(f.documentos))f.documentos=[];if(!Array.isArray(f.projetos))f.projetos=[]; openForm("Editar dados", fDados(f), f, async v=>{if(v.perfilRh==="FUNCIONARIO"&&!/^\S+@\S+\.\S+$/.test(String(v.loginEmail||""))){toast("Informe o e-mail exato que o funcionário usa no Portal.");return false;}v.loginEmail=v.perfilRh==="FUNCIONARIO"?String(v.loginEmail||"").trim().toLowerCase():null;const old={...f};Object.assign(f,v);if(await saveDB()){toast("✅ Salvo");return true}Object.assign(f,old);return false; }); };
 A.editNotas = id=>{ const f=getF(id); openForm("Anotações e avaliação", [
     {k:"avaliacao", label:"Avaliação", type:"textarea"},
     {k:"obsAvaliacao", label:"Observação da avaliação", type:"textarea"},
@@ -2221,7 +2487,7 @@ A.editPessoal = id=>{ const f=getF(id); openForm("Dados pessoais", [
     {k:"estadoCivil", label:"Estado civil", type:"select", opts:[["",""],"Solteiro(a)","Casado(a)","União estável","Divorciado(a)","Viúvo(a)"]},
     {k:"tipoSanguineo", label:"Tipo sanguíneo", type:"select", opts:[["",""],"A+","A-","B+","B-","AB+","AB-","O+","O-"]},
     {k:"observacoes", label:"Observações", type:"textarea"},
-  ], f.pessoal, async v=>{ Object.assign(f.pessoal, v); if(await saveDB()) toast("✅ Salvo"); }); };
+  ], f.pessoal, async v=>{ const old={...f.pessoal};Object.assign(f.pessoal,v);if(await saveDB()){toast("✅ Salvo");return true}Object.assign(f.pessoal,old);return false; }); };
 A.editDep = (id,i)=>{ const f=getF(id); const d = i>=0?f.pessoal.dependentes[i]:{};
   openForm(i>=0?"Editar dependente":"Novo dependente", [
     {k:"parentesco", label:"Parentesco", type:"select", opts:["Filho(a)","Cônjuge","Enteado(a)","Pai","Mãe","Outro"]},
