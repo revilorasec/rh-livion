@@ -525,3 +525,31 @@ test('Férias separa decisões pendentes do histórico e permite buscar sem acen
  assert.equal(ctx.vacationDecision({status:'Solicitada'}),true);
  assert.equal(ctx.vacationDecision({status:'Aprovada',opcoesFuncionario:[{inicio:'2026-12-01',status:'Pendente'}]}),true);
 });
+test('A contratação sugere o texto completo de eletrônica e mantém atividades específicas',async()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const nome='Técnico em Eletrônica';
+ const expected="Diagnosticar, reparar e realizar manutenção preventiva e corretiva de equipamentos eletrônicos de energia e telecomunicações, como fontes, retificadores, conversores e módulos.\n\nAnalisar circuitos, substituir componentes, realizar soldagem e dessoldagem SMD e PTH, medições elétricas e testes em bancada e sob carga.\n\nRegistrar serviços e materiais utilizados, cumprir procedimentos, padrões de qualidade, prazos e metas de produtividade. Zelar pela organização, conservação das ferramentas, uso de EPIs e normas de segurança.";
+ const f={id:'synthetic',nome:'Cadastro de Teste',cargo:nome,empresa:'RH',atividades:''};
+ const DB={};
+ let markup='',error='';
+ const ctx={A:{},DB,S:{fichaId:f.id},getF:()=>f,admAllowed:()=>true,
+  electronicsRole:n=>n===nome,electronicsEmployee:(_db,employee)=>employee.cargo===nome,
+  rhApi:async()=>({library:{admissaoV1:{empresa:'RH',pages:{}}}}),
+  esc:v=>String(v??''),toast:e=>{error=e},
+  document:{getElementById:()=>null,createElement:()=>({set innerHTML(v){markup=v}}),body:{appendChild(){throw Error('stop after rendering')}}}};
+ vm.runInNewContext(html.slice(html.indexOf('function cargoAtividades('),html.indexOf('function admAllowed('))+
+  html.slice(html.indexOf('A.admission=async'),html.indexOf('A.salaryReload=',html.indexOf('A.admission=async'))),ctx);
+ const readField=async()=>{
+  await ctx.A.admission();
+  assert.equal(error,'stop after rendering');
+  return markup.match(/<textarea id="adm-atividades"[^>]*>([\s\S]*?)<\/textarea>/)?.[1];
+ };
+ assert.equal(await readField(),expected);
+ assert.match(markup,/Atividades principais · sugestão para revisar/);
+ assert.ok(expected.length<=550);
+ DB.atividadesCargos=[{cargo:nome,texto:'Texto cadastrado para o cargo'}];
+ assert.equal(await readField(),'Texto cadastrado para o cargo');
+ assert.doesNotMatch(markup,/Atividades principais · sugestão para revisar/);
+ f.cargo='Expedição';f.atividades='Atividades registradas na ficha';
+ assert.equal(await readField(),f.atividades);
+});

@@ -1867,7 +1867,11 @@ function admPDF(PDF,model,values,keys){
  return pdf;
 }
 function cargoAtividades(nome){
- return DB.atividadesCargos?.find(x=>x.cargo===nome)?.texto??(electronicsRole(nome)?'Diagnosticar falhas, reparar placas e equipamentos eletrônicos, realizar testes funcionais e registrar os serviços e resultados nas ordens de serviço.':'');
+ return DB.atividadesCargos?.find(x=>x.cargo===nome)?.texto??(electronicsRole(nome)?`Diagnosticar, reparar e realizar manutenção preventiva e corretiva de equipamentos eletrônicos de energia e telecomunicações, como fontes, retificadores, conversores e módulos.
+
+Analisar circuitos, substituir componentes, realizar soldagem e dessoldagem SMD e PTH, medições elétricas e testes em bancada e sob carga.
+
+Registrar serviços e materiais utilizados, cumprir procedimentos, padrões de qualidade, prazos e metas de produtividade. Zelar pela organização, conservação das ferramentas, uso de EPIs e normas de segurança.`:'');
 }
 function atualizarAtividades(anterior,cargo,texto){
  DB.atividadesCargos=[...(DB.atividadesCargos||[]).filter(x=>x.cargo!==anterior&&x.cargo!==cargo),{cargo,texto:texto||''}];
