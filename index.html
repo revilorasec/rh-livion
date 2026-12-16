@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.24.1";
+const APP_VER = "1.24.2";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1354,6 +1354,50 @@ function vMais(){
 }
 
 /* ---------------- modal de formulário genérico ---------------- */
+function employeeLevelRows(rows,cargo,empresa){
+ const companies=String(empresa||'').split(',').map(x=>x.trim());
+ const matches=rows.filter(c=>c.cargo===cargo&&c.nivel!=null&&String(c.nivel)!=='');
+ const levels=[...new Set(matches.map(c=>String(c.nivel)))].sort((a,b)=>a.localeCompare(b,'pt-BR',{numeric:true}));
+ return levels.map(nivel=>{
+   const candidates=matches.filter(c=>String(c.nivel)===nivel);
+   const specific=candidates.filter(c=>c.empresa&&companies.includes(c.empresa));
+   const options=specific.length?specific:candidates.filter(c=>!c.empresa);
+   const row=options.length===1?options[0]:null;
+   return {nivel,salario:row?.salario??null,empresa:row?.empresa||'',ambiguous:options.length>1,needsCompany:!options.length&&candidates.some(c=>c.empresa)};
+ });
+}
+function bindEmployeeLevels(ov,values){
+ const role=ov.querySelector('#ff_cargo'),company=ov.querySelector('#ff_empresa'),level=ov.querySelector('#ff_nivel');
+ const visible=PORTAL_DATA_META?.permissions?.salary===true&&!PORTAL_DATA_META.employeeOnly;
+ const output=document.createElement('div');
+ if(visible){
+   output.className='fld full';output.setAttribute('role','status');
+   output.style.cssText='background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap';
+   level.parentElement.after(output);
+ }
+ let rows=[];
+ function show(){
+   if(!visible)return;
+   const row=rows.find(x=>x.nivel===level.value);
+   const label=document.createElement('span'),amount=document.createElement('strong');
+   label.textContent='Salário-base mensal'+(row?.empresa?' · '+row.empresa:'');
+   amount.style.color='var(--brand)';
+   amount.textContent=!role.value?'Selecione o cargo':!level.value?(rows.length?'Selecione o nível':'Sem níveis cadastrados'):row?.needsCompany?'Confira a empresa contratante':row?.ambiguous?'Mais de uma faixa cadastrada':row?.salario!=null?money(row.salario):'Sem salário cadastrado';
+   output.replaceChildren(label,amount);
+ }
+ function refresh(){
+   const selected=level.value;
+   rows=employeeLevelRows(DB.cargos,role.value,company.value);
+   const opts=rows.map(r=>new Option(r.nivel+(visible&&r.salario!=null?' · '+money(r.salario):''),r.nivel));
+   const original=role.value===values.cargo?String(values.nivel??''):'';
+   if(original&&!rows.some(r=>r.nivel===original))opts.push(new Option(original+' (cadastro anterior)',original));
+   level.replaceChildren(new Option('',''),...opts);
+   level.value=opts.some(o=>o.value===selected)?selected:original;
+   show();
+ }
+ role.addEventListener('change',refresh);company.addEventListener('change',refresh);level.addEventListener('change',show);
+ refresh();
+}
 function openForm(title, fields, values, onSave){
   const ov = document.createElement("div"); ov.className="overlay";
   ov.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="fgrid">
@@ -1386,6 +1430,7 @@ function openForm(title, fields, values, onSave){
     else ov.querySelector("[data-ok]").disabled = false;
   };
   ov.addEventListener("input", e=>{ const k = e.target.dataset ? e.target.dataset.mask : ""; if(k) e.target.value = fmtMask(e.target.value, k); });
+  if(fields.some(f=>f.employeeLevel))bindEmployeeLevels(ov,values);
   return ov;
 }
 function confirmar(msg, fn){
@@ -1403,7 +1448,13 @@ function admDates(date){
  if(!/^\d{4}-\d\d-\d\d$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date).toISOString().slice(0,10)!==date)throw Error('Confira a data de admissão.');
  const d=new Date(date), month=new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'});
  const plus=n=>fmtDate(new Date(+d+n*86400000).toISOString());
- return {data:fmtDate(date),mes:month.format(d),corte:month.format(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+(d.getUTCDate()<=5?1:2),1)),fim:plus(44),inicio:plus(45),final:plus(89)};
+ const at=(offset,day=1)=>new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+offset,day));
+ const early=d.getUTCDate()<=5;
+ const cedo=month.format(at(1)),tarde=month.format(at(2));
+ const creditoCedo=fmtDate(at(2,15).toISOString()),creditoTarde=fmtDate(at(3,15).toISOString());
+ return {data:fmtDate(date),mes:month.format(d),cedo,tarde,creditoCedo,creditoTarde,
+   faixa:early?'entre os dias 1º e 5':'após o dia 5',corte:early?cedo:tarde,credito:early?creditoCedo:creditoTarde,
+   fim:plus(44),inicio:plus(45),final:plus(89)};
 }
 function admWords(value){
  const cents=Math.round(value*100);
@@ -1450,7 +1501,7 @@ function admPDF(PDF,model,values,keys){
  if(Array.isArray(item)){
  const w=515/item[0].length,fs=Math.min(size,10);
  item.forEach((row,i)=>{
- const cells=row.map(v=>pdf.setFont('helvetica',i?'normal':'bold').setFontSize(fs).splitTextToSize(v,w-12));
+ const cells=row.map(v=>pdf.setFont('helvetica',i?'normal':'bold').setFontSize(fs).splitTextToSize(fill(v),w-12));
  const height=Math.max(...cells.map(c=>c.length))*fs*1.2+6;
  if(draw){pdf.setFillColor(i?i%2?'#EDF4FA':'#F8FAFC':navy).rect(40,y-fs,515,height,'F');
  cells.forEach((lines,j)=>lines.forEach((v,l)=>text(v,46+j*w,y+2+l*fs*1.2,fs,!i,i?navy:'#ffffff')))}
@@ -1500,6 +1551,7 @@ A.admission=async()=>{
  const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
  try{
  const model=(await rhApi('/library')).library.admissaoV1;
+ if(model?.alimentacaoV2){model.pages.a=[model.alimentacaoV2];model.v='16.12.2026 · 03';}
  if(!model?.pages)throw Error('Modelo de contratação indisponível na biblioteca do RH.');
  if(!admAllowed()||getF(S.fichaId)!==f||document.getElementById('admission-form'))return;
  const companies=String(f.empresa||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -1551,7 +1603,8 @@ A.admission=async()=>{
  if(e.tipo.value==='exp')notes.push('Fim dos 45 dias: '+d.fim+'. A prorrogação exige acordo separado.');
  }
  if(extend)notes.push('Prorrogação de '+d.inicio+' até '+d.final+'. Assinar apenas mediante acordo antes de '+d.fim+'.');
- if(e.a.checked||e.s.checked)notes.push('Primeira competência de '+[e.a.checked?'alimentação':'',e.s.checked?'SLA':''].filter(Boolean).join(' e ')+': '+d.corte);
+ if(e.a.checked)notes.push('Alimentação: primeiro mês de benefício em '+d.corte+' · crédito até '+d.credito);
+ if(e.s.checked)notes.push('Primeiro mês de apuração do SLA: '+d.corte);
  if(e.r.checked)notes.push('Reparos e reparabilidade: '+d.mes);
  info.textContent=notes.join('\n');btn.disabled=false;
  }catch(err){alert.textContent=err.message}
@@ -1944,7 +1997,7 @@ const fDados = f => [
   {k:"status", label:"Status", type:"select", opts:STATUS_OPTS},
   {k:"empresa", label:"Empresa contratante", type:"select", opts:[["",""],...empresaOpts()]},
   {k:"cargo", label:"Cargo", type:"select", opts:[["",""],...cargosOpts()]},
-  {k:"nivel", label:"Nível", type:"select", opts:[["",""],...Array.from({length:9},(_,i)=>[String(i+1),String(i+1)])]},
+  {k:"nivel", label:"Nível", type:"select", employeeLevel:true, opts:[["",""]]},
   {k:"dataAdmissao", label:"Data de admissão", type:"date"},
   {k:"dataDemissao", label:"Data de desligamento", type:"date"},
   {k:"linkedin", label:"LinkedIn", full:1, ph:"https://linkedin.com/in/…"},
@@ -1956,7 +2009,7 @@ const fCadastro = ()=>[
   {k:"status", label:"Status", type:"select", opts:STATUS_OPTS},
   {k:"empresa", label:"Empresa contratante", type:"select", opts:[["",""],...empresaOpts()]},
   {k:"cargo", label:"Cargo", type:"select", opts:[["",""],...cargosOpts()]},
-  {k:"nivel", label:"Nível", type:"select", opts:[["",""],...Array.from({length:9},(_,i)=>[String(i+1),String(i+1)])]},
+  {k:"nivel", label:"Nível", type:"select", employeeLevel:true, opts:[["",""]]},
   {k:"telefone", label:"Telefone", mask:"tel", ph:"(11) 99999-9999"},
   {k:"email", label:"E-mail", type:"email", ph:"nome@empresa.com.br"},
   {k:"_curriculo", label:"Adicionar currículo", type:"file", full:1, accept:".pdf,.doc,.docx,image/*"},
