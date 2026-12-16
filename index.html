@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.24.3";
+const APP_VER = "1.24.4";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1486,6 +1486,9 @@ function admRate(db,f,date,empresa){
  const amount=choices.length===1?Number(choices[0].salario):0;
  return {amount,unverified:!version,diverges:salarioDe(f)!=null&&Math.round(salarioDe(f)*100)!==Math.round(amount*100)};
 }
+function contractTitle(tipo){
+ return 'Contrato individual de trabalho — '+(tipo==='exp'?'Período de experiência':'Prazo indeterminado');
+}
 function admPDF(PDF,model,values,keys){
  const pdf=new PDF({unit:'pt',format:'a4',compress:true}), navy='#15375F',blue='#11679A';
  let count=0;
@@ -1498,7 +1501,9 @@ function admPDF(PDF,model,values,keys){
  pdf.addImage(model.logo,'JPEG',38,19,41,46);
  text(model.empresa,89,43,13,true);text('DEPARTAMENTO PESSOAL',555,43,9,true,blue,'right');
  pdf.setDrawColor('#E6AC20').setLineWidth(1.4).line(40,72,555,72);
- text(title,40,99,17,true);
+ const heading=key==='c'?contractTitle(values.tipo):title;
+ const width=pdf.setFont('helvetica','bold').setFontSize(17).getTextWidth(heading);
+ text(heading,40,99,Math.min(17,17*515/width),true);
  function layout(size,draw){
  let y=121;
  function block(item){
@@ -1563,7 +1568,7 @@ A.admission=async()=>{
  const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
  try{
  const model=(await rhApi('/library')).library.admissaoV1;
- if(model?.auxilioProporcional){model.pages.a=[model.auxilioProporcional.page];model.v='16.12.2026 · 04';}
+ if(model?.auxilioProporcional){model.pages.a=[model.auxilioProporcional.page];model.v='16.12.2026 · 05';}
  if(!model?.pages)throw Error('Modelo de contratação indisponível na biblioteca do RH.');
  if(!admAllowed()||getF(S.fichaId)!==f||document.getElementById('admission-form'))return;
  const companies=String(f.empresa||'').split(',').map(x=>x.trim()).filter(Boolean);
@@ -1650,7 +1655,7 @@ A.admission=async()=>{
  const keys=selected(),PDF=await admLib();
  if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
  const pdf=admPDF(PDF,model,v,keys);
- pdf.save((keys.length===1?model.pages[keys[0]][0]:'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+(keys.length===1&&v.a?v.auxDate:v.date)+'.pdf');
+ pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+(keys.length===1&&v.a?v.auxDate:v.date)+'.pdf');
  ov.remove();toast('PDF gerado.');
  }catch(err){alert.textContent=err.message;btn.disabled=false}
  };
