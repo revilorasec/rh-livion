@@ -350,7 +350,7 @@ body .vac-filters button[hidden]{display:none!important}
 .vac-filters:has(button:not([hidden])) button{grid-row:1;grid-column:2}
 .vac-page .secttl{flex-wrap:wrap}
 }
-</style></head>
+</style><style>@media screen{.rh-section-icon{vertical-align:middle;margin-right:4px;color:#51449a}.rh-section-icon.rh-alert{color:#8a5b08}html[data-livion-theme=dark] .rh-section-icon{color:#c3b9ff}html[data-livion-theme=dark] .rh-section-icon.rh-alert{color:#ffcf70}}</style></head>
 <body>
 <button type="button" data-livion-toggle hidden aria-label="Ativar modo escuro"></button><a class="portal-return" href="https://portal.livionsolutions.com.br/" aria-label="Voltar ao Portal Livion">← Voltar ao Portal</a>
 <div id="gate" class="gate"><div class="card"><div class="mark">RH</div><h1>Recursos Humanos</h1><p>Livion Solutions · carregando…</p><div class="spin" style="margin:0 auto"></div></div></div>
@@ -1018,19 +1018,19 @@ function vDash(){
     <div class="stat" style="${alerts.length?'outline:2px solid var(--warn)':''}"><div class="n" style="${alerts.length?'color:var(--warn)':''}">${alerts.length}</div><div class="l">Documentos a vencer</div></div>
   </div>
   <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr))">
-    <div class="card"><div class="secttl"><h3>📊 Quadro por status</h3></div>
+    <div class="card"><div class="secttl"><h3><svg class="rh-section-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 16v-4m5 4V8m5 8V4"/></svg> Quadro por status</h3></div>
       <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap">
         ${svgDonut(segs,150)}
         <div style="flex:1;min-width:150px">${segs.map(s=>`<div class="distrow" style="cursor:pointer" onclick="S.filtro='${s.label}';go('func')"><span style="width:12px;height:12px;border-radius:3px;background:${s.color};flex:none"></span><span class="lb" style="width:auto;flex:1">${esc(s.label)}</span><span class="vl">${s.value}</span></div>`).join("")||`<div class="empty">Sem dados</div>`}</div>
       </div></div>
-    ${alerts.length?`<div class="card"><div class="secttl"><h3>⚠️ Documentos vencendo</h3></div>
+    ${alerts.length?`<div class="card"><div class="secttl"><h3><svg class="rh-section-icon rh-alert" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 4.5 3 18h18L13.4 4.5a1.6 1.6 0 0 0-2.8 0zM12 9v4m0 2h.01"/></svg> Documentos vencendo</h3></div>
       ${alerts.map(a=>`<div class="rowitem" style="cursor:pointer" onclick="A.abrirFicha('${a.f.id}','docs')"><div class="inf"><b>${esc(a.f.nome)}</b><span>${esc(a.d.tipo||"Documento")} · validade ${fmtDate(a.d.validade)}</span></div>${a.dias<0?'<span class="badge b-bad">vencido</span>':`<span class="badge b-warn">${a.dias}d</span>`}</div>`).join("")}</div>`:""}
-    <div class="card"><div class="secttl"><h3>🎂 Aniversariantes do mês</h3></div>
+    <div class="card"><div class="secttl"><h3><svg class="rh-section-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M8 4v5m8-5v5M4 12h16m-8 2v4m-2-2h4"/></svg> Aniversariantes do mês</h3></div>
       ${nivers.length?nivers.map(f=>`<div class="rowitem"><div style="display:flex;align-items:center;gap:12px;flex:1;min-width:0;cursor:pointer" onclick="A.abrirFicha('${f.id}')">${avatarHtml(f,"md")}<div class="inf"><b>${esc(f.nome)}</b><span>dia ${+f.pessoal.nascimento.slice(8,10)} · ${new Date().getFullYear()-+f.pessoal.nascimento.slice(0,4)} anos</span></div></div>
         <button class="btn ghost sm" title="Adicionar à agenda" onclick="event.stopPropagation();A.aniverAgenda('${f.id}')">📅 Agenda</button></div>`).join(""):`<div class="empty">Nenhum aniversário este mês</div>`}</div>
-    <div class="card"><div class="secttl"><h3>👥 Equipe ativa por cargo</h3></div>
+    <div class="card"><div class="secttl"><h3><svg class="rh-section-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2M16 5a3 3 0 0 1 0 6m3 3a4 4 0 0 1 2 3v2"/></svg> Equipe ativa por cargo</h3></div>
       ${distr.map(([c,n])=>`<div class="distrow"><span class="lb">${esc(c)}</span><div class="bar"><i style="width:${Math.round(n/mx*100)}%"></i></div><span class="vl">${n}</span></div>`).join("")||`<div class="empty">Sem dados</div>`}</div>
-    <div class="card"><div class="secttl"><h3>🏢 Equipe ativa por empresa</h3></div>
+    <div class="card"><div class="secttl"><h3><svg class="rh-section-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V6l8-3v18m8 0V9l-8-3M2 21h20M7 9h2m-2 4h2m-2 4h2m6-5h2m-2 4h2"/></svg> Equipe ativa por empresa</h3></div>
       ${distrEmp.map(([c,n])=>`<div class="distrow"><span class="lb">${esc(c)}</span><div class="bar"><i style="width:${Math.round(n/mxE*100)}%;background:var(--ok)"></i></div><span class="vl">${n}</span></div>`).join("")||`<div class="empty">Sem dados</div>`}</div>
   </div>`;
 }
