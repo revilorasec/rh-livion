@@ -1800,7 +1800,8 @@ function admRate(db,f,date,empresa){
 function contractTitle(tipo){
  return 'Contrato individual de trabalho — '+(tipo==='exp'?'Período de experiência':'Prazo indeterminado');
 }
-const admPrintEdition='Layout 02';
+const admPrintEdition='Layout 03';
+const admEmployeeCopyKeys=new Set(['c','a','s','r','g','sig','lgpd','mon','equip','p']);
 function admPrintSentence(value){
  const text=value.trimEnd();
  return text&&!/[.!?…]$/.test(text)?text+'.':text;
@@ -1820,6 +1821,13 @@ function admPDF(PDF,model,values,keys){
  const text=(t,x,y,size,bold=false,color=navy,align='left')=>pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(size).setTextColor(color).text(t,x,y,{align});
  pdf.addImage(model.logo,'JPEG',38,19,41,46);
  text(model.empresa,89,43,13,true);text('DEPARTAMENTO PESSOAL',555,43,9,true,blue,'right');
+ if(admEmployeeCopyKeys.has(key)){
+ const copyNote='Entregar uma via ao funcionário';
+ const x=555-pdf.setFont('helvetica','normal').setFontSize(8).getTextWidth(copyNote)-11;
+ pdf.setDrawColor('#46596A').setLineWidth(.55).rect(x,50,6,8);
+ pdf.line(x+1.35,52.65,x+4.65,52.65).line(x+1.35,55.05,x+4.65,55.05);
+ text(copyNote,555,57,8,false,'#46596A','right');
+ }
  pdf.setDrawColor('#E6AC20').setLineWidth(1.4).line(40,72,555,72);
  const heading=key==='c'?contractTitle(values.tipo):title;
  const width=pdf.setFont('helvetica','bold').setFontSize(17).getTextWidth(heading);

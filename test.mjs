@@ -546,7 +546,7 @@ test('A contratação sugere o texto completo de eletrônica e mantém atividade
  };
  assert.equal(await readField(),expected);
  assert.match(markup,/Atividades principais · sugestão para revisar/);
- assert.match(markup,/Impressão · Layout 02/);
+ assert.match(markup,/Impressão · Layout 03/);
  assert.ok(expected.length<=550);
  DB.atividadesCargos=[{cargo:nome,texto:'Texto cadastrado para o cargo'}];
  assert.equal(await readField(),'Texto cadastrado para o cargo');
@@ -583,8 +583,31 @@ test('PDF de admissão mantém os parágrafos visíveis e corrige a pontuação 
  const label=rows.find(r=>r.value==='Local de trabalho:');
  const address=rows.find(r=>r.value==='Rua de Teste, 68, CEP 12345-678.');
  assert.ok(label&&address&&address.y-label.y>=13&&address.x>label.x);
- assert.ok(rows.some(r=>r.value==='Layout 02  |  1 / 1'));
+ assert.ok(rows.some(r=>r.value==='Layout 03  |  1 / 1'));
  assert.ok(rows.some(r=>r.value==='dois mil reais.'));
  assert.equal(pdf.getNumberOfPages(),1);
  assert.ok(pdf.output('arraybuffer').byteLength>0);
+});
+
+test('Aviso de entrega aparece em cada página dos documentos de contratação',async()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const module=await import('./jspdf.4.2.1.min.js');
+ const JS=module.default?.jsPDF??module.jsPDF;
+ const ctx={};
+ vm.runInNewContext(html.slice(html.indexOf('function contractTitle('),html.indexOf('function cargoAtividades(')),ctx);
+ const keys=['c','a','s','r','g','sig','lgpd','mon','equip','p'];
+ const pages=Object.fromEntries(keys.map(k=>[k,Array.from({length:k==='g'?3:k==='c'||k==='r'?2:1},()=>['Título de teste','Texto do documento.'])]));
+ pages.interno=[['Controle interno fictício','Sem instrução de entrega.']];
+ const labels=[];
+ function PDF(opts){
+  const pdf=new JS(opts),draw=pdf.text;
+  pdf.addImage=()=>pdf;
+  pdf.text=(v,x,y,o)=>{if(v==='Entregar uma via ao funcionário')labels.push({page:pdf.getNumberOfPages(),x,y,size:pdf.getFontSize(),align:o.align});return draw.call(pdf,v,x,y,o)};
+  return pdf;
+ }
+ const model={pages,empresa:'Empresa Teste',cnpj:'00.000.000/0000-00',v:'Teste',regulamento:{version:'Teste'}};
+ const pdf=ctx.admPDF(PDF,model,{id:'TESTE',tipo:'exp'},[...keys,'interno']);
+ assert.equal(pdf.getNumberOfPages(),15);
+ assert.deepEqual(labels.map(x=>x.page),Array.from({length:14},(_,i)=>i+1));
+ assert.ok(labels.every(l=>l.y>43&&l.y<72&&l.align==='right'&&l.size===8));
 });
