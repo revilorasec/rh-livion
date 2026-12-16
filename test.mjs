@@ -553,3 +553,33 @@ test('A contratação sugere o texto completo de eletrônica e mantém atividade
  f.cargo='Expedição';f.atividades='Atividades registradas na ficha';
  assert.equal(await readField(),f.atividades);
 });
+
+test('PDF de admissão mantém os parágrafos visíveis e corrige a pontuação de apresentação',async()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const module=await import('./jspdf.4.2.1.min.js');
+ const JS=module.default?.jsPDF??module.jsPDF;
+ const ctx={};
+ vm.runInNewContext(html.slice(html.indexOf('function contractTitle('),html.indexOf('function cargoAtividades(')),ctx);
+ assert.equal(ctx.admPrintText('1 Identificação',true),'1. Identificação');
+ assert.equal(ctx.admPrintText('1. Identificação',true),'1. Identificação');
+ assert.equal(ctx.admPrintText('1 dia de prazo'),'1 dia de prazo');
+ assert.equal(ctx.admPrintText('Endereço\r\nCEP:12345-678'),'Endereço\nCEP: 12345-678');
+ const rows=[];
+ function PDF(opts){
+  const instance=new JS(opts), draw=instance.text;
+  instance.addImage=()=>instance;
+  instance.text=(value,x,y,options)=>{rows.push({value,x,y,size:instance.getFontSize()});return draw.call(instance,value,x,y,options)};
+  return instance;
+ }
+ const model={empresa:'Empresa Teste',cnpj:'00.000.000/0000-00',local:'Cidade Teste',v:'Teste',
+  pages:{c:[['Contrato',{h:'1 Identificação'},'Endereço: Rua de Teste\nCEP:12345-678','{atividades}','{extenso}',{sign:true}]]}};
+ const pdf=ctx.admPDF(PDF,model,{id:'TESTE',tipo:'exp',extenso:'dois mil reais',
+  atividades:'Primeiro parágrafo.\n\nSegundo parágrafo.\n\nTerceiro parágrafo.'},['c']);
+ const para=['Primeiro parágrafo.','Segundo parágrafo.','Terceiro parágrafo.'].map(str=>rows.find(r=>r.value===str));
+ assert.ok(para.every(r=>r?.size===10));
+ assert.ok(para[1].y-para[0].y>19&&para[2].y-para[1].y>19);
+ assert.ok(rows.some(r=>r.value==='1. Identificação'));
+ assert.ok(rows.some(r=>r.value==='dois mil reais.'));
+ assert.equal(pdf.getNumberOfPages(),1);
+ assert.ok(pdf.output('arraybuffer').byteLength>0);
+});

@@ -1800,6 +1800,10 @@ function admRate(db,f,date,empresa){
 function contractTitle(tipo){
  return 'Contrato individual de trabalho — '+(tipo==='exp'?'Período de experiência':'Prazo indeterminado');
 }
+function admPrintText(value,heading=false){
+ const text=String(value).replace(/\r\n?/g,'\n').replace(/\bCEP:[ \t]*(?=\d)/gi,'CEP: ');
+ return heading?text.replace(/^(\d{1,2})[ \t]+(?=\p{L})/u,'$1. '):text;
+}
 function admPDF(PDF,model,values,keys){
  const pdf=new PDF({unit:'pt',format:'a4',compress:true}), navy='#15375F',blue='#11679A';
  let count=0;
@@ -1816,7 +1820,7 @@ function admPDF(PDF,model,values,keys){
  const width=pdf.setFont('helvetica','bold').setFontSize(17).getTextWidth(heading);
  text(heading,40,99,Math.min(17,17*515/width),true);
  function layout(size,draw){
- let y=121;
+ let y=116;
  function block(item){
  if(item.exp){(values.tipo==='exp'?item.exp:item.ind).forEach(block);return}
  if(item.qr){
@@ -1832,7 +1836,7 @@ function admPDF(PDF,model,values,keys){
  }
  y+=97;return}
  if(item.sign){
- y+=7;
+ y+=9;
  if(draw){
  text(model.local+', ____ / ____ / ________       Via entregue em ____ / ____ / ________',40,y,10);
  pdf.setDrawColor('#7890A5').setLineWidth(.6).line(40,y+36,270,y+36).line(320,y+36,555,y+36);
@@ -1848,14 +1852,21 @@ function admPDF(PDF,model,values,keys){
  y+=height;
  });y+=6;return}
  const bold=!!item.h,fs=bold?size+1:size;
- if(bold)y+=3;
- const lines=pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(fs).splitTextToSize(fill(item.h||item),510);
- for(const line of lines){if(draw)text(line,40,y,fs,bold,bold?blue:navy);y+=fs*1.26}
- y+=size*.43;
+ if(bold)y+=5;
+ const raw=item.h||item;
+ let content=admPrintText(fill(raw),bold);
+ if(raw==='{extenso}'&&!/[.!?]$/.test(content.trimEnd()))content=content.trimEnd()+'.';
+ const paragraphs=content.split(/\n[ \t]*\n(?:[ \t]*\n)*/);
+ paragraphs.forEach((paragraph,i)=>{
+ if(i)y+=8;
+ const lines=pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(fs).splitTextToSize(paragraph,510);
+ for(const line of lines){if(draw)text(line,40,y,fs,bold,bold?blue:navy);y+=fs*1.23}
+ });
+ y+=bold?4:7.5;
  }
  blocks.forEach(block);return y;
  }
- let size=11.5;
+ let size=10;
  while(size>9&&layout(size,false)>800)size-=.25;
  if(layout(size,false)>800)throw Error('Texto muito longo em '+title+'. Revise os campos para caber na página.');
  layout(size,true);
