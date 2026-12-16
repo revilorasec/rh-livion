@@ -537,7 +537,7 @@ test('A contratação sugere o texto completo de eletrônica e mantém atividade
   rhApi:async()=>({library:{admissaoV1:{empresa:'RH',pages:{}}}}),
   esc:v=>String(v??''),toast:e=>{error=e},
   document:{getElementById:()=>null,createElement:()=>({set innerHTML(v){markup=v}}),body:{appendChild(){throw Error('stop after rendering')}}}};
- vm.runInNewContext(html.slice(html.indexOf('function cargoAtividades('),html.indexOf('function admAllowed('))+
+ vm.runInNewContext(html.slice(html.indexOf('const admPrintEdition='),html.indexOf('function admAllowed('))+
   html.slice(html.indexOf('A.admission=async'),html.indexOf('A.salaryReload=',html.indexOf('A.admission=async'))),ctx);
  const readField=async()=>{
   await ctx.A.admission();
@@ -546,6 +546,7 @@ test('A contratação sugere o texto completo de eletrônica e mantém atividade
  };
  assert.equal(await readField(),expected);
  assert.match(markup,/Atividades principais · sugestão para revisar/);
+ assert.match(markup,/Impressão · Layout 02/);
  assert.ok(expected.length<=550);
  DB.atividadesCargos=[{cargo:nome,texto:'Texto cadastrado para o cargo'}];
  assert.equal(await readField(),'Texto cadastrado para o cargo');
@@ -572,13 +573,17 @@ test('PDF de admissão mantém os parágrafos visíveis e corrige a pontuação 
   return instance;
  }
  const model={empresa:'Empresa Teste',cnpj:'00.000.000/0000-00',local:'Cidade Teste',v:'Teste',
-  pages:{c:[['Contrato',{h:'1 Identificação'},'Endereço: Rua de Teste\nCEP:12345-678','{atividades}','{extenso}',{sign:true}]]}};
+  pages:{c:[['Contrato',{h:'1 Identificação'},'Endereço: Rua de Teste\nCEP:12345-678','Admissão: 16/12/2026 • Técnico em Eletrônica\nLocal de trabalho: Rua de Teste, 68, CEP 12345-678\nAtividades principais: {atividades}','{extenso}',{sign:true}]]}};
  const pdf=ctx.admPDF(PDF,model,{id:'TESTE',tipo:'exp',extenso:'dois mil reais',
   atividades:'Primeiro parágrafo.\n\nSegundo parágrafo.\n\nTerceiro parágrafo.'},['c']);
  const para=['Primeiro parágrafo.','Segundo parágrafo.','Terceiro parágrafo.'].map(str=>rows.find(r=>r.value===str));
  assert.ok(para.every(r=>r?.size===10));
  assert.ok(para[1].y-para[0].y>19&&para[2].y-para[1].y>19);
  assert.ok(rows.some(r=>r.value==='1. Identificação'));
+ const label=rows.find(r=>r.value==='Local de trabalho:');
+ const address=rows.find(r=>r.value==='Rua de Teste, 68, CEP 12345-678.');
+ assert.ok(label&&address&&address.y-label.y>=13&&address.x>label.x);
+ assert.ok(rows.some(r=>r.value==='Layout 02  |  1 / 1'));
  assert.ok(rows.some(r=>r.value==='dois mil reais.'));
  assert.equal(pdf.getNumberOfPages(),1);
  assert.ok(pdf.output('arraybuffer').byteLength>0);

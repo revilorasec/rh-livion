@@ -1800,12 +1800,17 @@ function admRate(db,f,date,empresa){
 function contractTitle(tipo){
  return 'Contrato individual de trabalho — '+(tipo==='exp'?'Período de experiência':'Prazo indeterminado');
 }
+const admPrintEdition='Layout 02';
+function admPrintSentence(value){
+ const text=value.trimEnd();
+ return text&&!/[.!?…]$/.test(text)?text+'.':text;
+}
 function admPrintText(value,heading=false){
  const text=String(value).replace(/\r\n?/g,'\n').replace(/\bCEP:[ \t]*(?=\d)/gi,'CEP: ');
  return heading?text.replace(/^(\d{1,2})[ \t]+(?=\p{L})/u,'$1. '):text;
 }
 function admPDF(PDF,model,values,keys){
- const pdf=new PDF({unit:'pt',format:'a4',compress:true}), navy='#15375F',blue='#11679A';
+ const pdf=new PDF({unit:'pt',format:'a4',compress:true}), navy='#15375F',blue='#11679A',ink='#1B2630';
  let count=0;
  const fill=t=>t.replace(/\{(\w+)\}/g,(_,k)=>{if(!values[k])throw Error('Preencha o campo '+k);return values[k]}).normalize('NFC').replace(/\u00a0/g,' ');
  for(const key of keys){
@@ -1820,7 +1825,7 @@ function admPDF(PDF,model,values,keys){
  const width=pdf.setFont('helvetica','bold').setFontSize(17).getTextWidth(heading);
  text(heading,40,99,Math.min(17,17*515/width),true);
  function layout(size,draw){
- let y=116;
+ let y=114;
  function block(item){
  if(item.exp){(values.tipo==='exp'?item.exp:item.ind).forEach(block);return}
  if(item.qr){
@@ -1851,18 +1856,36 @@ function admPDF(PDF,model,values,keys){
  cells.forEach((lines,j)=>lines.forEach((v,l)=>text(v,46+j*w,y+2+l*fs*1.2,fs,!i,i?navy:'#ffffff')))}
  y+=height;
  });y+=6;return}
- const bold=!!item.h,fs=bold?size+1:size;
- if(bold)y+=5;
+ const bold=!!item.h,fs=bold?size+1.25:size;
  const raw=item.h||item;
  let content=admPrintText(fill(raw),bold);
- if(raw==='{extenso}'&&!/[.!?]$/.test(content.trimEnd()))content=content.trimEnd()+'.';
- const paragraphs=content.split(/\n[ \t]*\n(?:[ \t]*\n)*/);
- paragraphs.forEach((paragraph,i)=>{
- if(i)y+=8;
- const lines=pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(fs).splitTextToSize(paragraph,510);
- for(const line of lines){if(draw)text(line,40,y,fs,bold,bold?blue:navy);y+=fs*1.23}
+ if(raw.trim()==='{extenso}')content=admPrintSentence(content);
+ function paragraphs(value,x,font,emphasis,color){
+ value.split(/\n[ \t]*\n(?:[ \t]*\n)*/).forEach((paragraph,i)=>{
+ if(i)y+=10;
+ const lines=pdf.setFont('helvetica',emphasis?'bold':'normal').setFontSize(font).splitTextToSize(paragraph,550-x);
+ for(const line of lines){if(draw)text(line,x,y,font,emphasis,color);y+=font*1.24}
  });
- y+=bold?4:7.5;
+ }
+ // The contract model groups several data fields in one text block.
+ const parts=key==='c'&&!bold?content.split(/\n(?=[ \t]*(?:Endereço residencial|Local de trabalho|Atividades principais|Admissão):|Termos anexos,)/i):[content];
+ parts.forEach(part=>{
+ const field=key==='c'&&!bold&&part.trimStart().match(/^(Endereço residencial|Local de trabalho|Atividades principais|Admissão):\s*([\s\S]*)$/i);
+ if(field){
+ const label=field[1],body=/^(Endereço residencial|Local de trabalho)$/i.test(label)?admPrintSentence(field[2]):field[2];
+ if(draw)text(label+':',40,y,size,true,blue);
+ y+=size*1.32;
+ paragraphs(body,48,size,false,ink);
+ y+=11;
+ return;
+ }
+ if(bold){
+ y+=7;
+ if(draw)pdf.setDrawColor('#C4D6E4').setLineWidth(.55).line(40,y-9,555,y-9);
+ }
+ paragraphs(part,40,fs,bold,bold?blue:ink);
+ y+=bold?4:9.5;
+ });
  }
  blocks.forEach(block);return y;
  }
@@ -1872,7 +1895,7 @@ function admPDF(PDF,model,values,keys){
  layout(size,true);
  pdf.setLineWidth(.5).setDrawColor('#BCD0DF').line(40,809,555,809);
  text(model.cnpj+'   •   Modelo '+(key==='g'?model.regulamento.version:model.anexos?.pages?.[key]?model.anexos.version:model.v)+'   •   '+values.id,40,825,8);
- text((idx+1)+' / '+pages.length,555,825,8,true,blue,'right');
+ text(admPrintEdition+'  |  '+(idx+1)+' / '+pages.length,555,825,8,true,blue,'right');
  });
  }
  return pdf;
@@ -1978,6 +2001,7 @@ A.admission=async()=>{
  const check=(k,label,on)=>'<label><input type="checkbox" name="'+k+'" '+(on?'checked':'')+'> '+label+'</label>';
  ov.innerHTML=`<form id="admission-form" class="modal salary-modal"><div class="adm-body">
  <h3>Gerar documentos de contratação</h3>
+ <p class="sub"><b>Impressão · ${admPrintEdition}</b></p>
  <p class="sub">${esc(f.nome)} · ${esc(f.id)} · ${esc(cargo)}</p>
  <p class="sub"><b>${esc(model.empresa)}</b> · CNPJ ${esc(model.cnpj)}</p>
  ${companies.length>1?'<label class="adm-confirm"><input type="checkbox" required> Confirmo a empregadora indicada para este vínculo.</label>':''}
@@ -2095,7 +2119,7 @@ A.admission=async()=>{
  const keys=selected(),PDF=await admLib();
  if(!ov.isConnected||!admAllowed()||getF(S.fichaId)!==f)return;
  const pdf=admPDF(PDF,model,v,keys);
- pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+v.date+'.pdf');
+ pdf.save((keys.length===1?(v.c?contractTitle(v.tipo):model.pages[keys[0]][0][0]):'Admissão')+' - '+f.nome.replace(/[^\p{L}\d .-]/gu,'')+' - '+v.date+' - '+admPrintEdition+'.pdf');
  ov.remove();toast('PDF gerado.');
  }catch(err){alert.textContent=err.message;btn.disabled=false}
  finally{submitting=false;close.disabled=false;form.inert=false}
