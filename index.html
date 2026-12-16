@@ -292,7 +292,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.25.0";
+const APP_VER = "1.26.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1550,7 +1550,7 @@ function admPDF(PDF,model,values,keys){
  if(layout(size,false)>800)throw Error('Texto muito longo em '+title+'. Revise os campos para caber na página.');
  layout(size,true);
  pdf.setLineWidth(.5).setDrawColor('#BCD0DF').line(40,809,555,809);
- text(model.cnpj+'   •   Modelo '+(key==='g'?model.regulamento.version:model.v)+'   •   '+values.id,40,825,8);
+ text(model.cnpj+'   •   Modelo '+(key==='g'?model.regulamento.version:model.anexos?.pages?.[key]?model.anexos.version:model.v)+'   •   '+values.id,40,825,8);
  text((idx+1)+' / '+pages.length,555,825,8,true,blue,'right');
  });
  }
@@ -1609,12 +1609,17 @@ A.relatos=async()=>{
  document.body.appendChild(ov);
  }catch(err){toast(err.message)}
 };
+function admEquipment(tech,cargo){
+ return tech||/\b(estoque|estoquista|almoxarif\w*|logistica|expedicao|transporte|recebimento)\b/i.test(String(cargo).normalize('NFD').replace(/[\u0300-\u036f]/g,''));
+}
 A.admission=async()=>{
  if(!admAllowed()||document.getElementById('admission-form'))return;
  const f=getF(S.fichaId),p=f.pessoal||{},tech=electronicsEmployee(DB,f);
  try{
  const model=(await rhApi('/library')).library.admissaoV1;
  if(model?.regulamento)model.pages.g=model.regulamento.pages;
+ const extras=['sig','lgpd','mon','equip'];
+ for(const key of extras)if(model?.anexos?.pages?.[key]?.length)model.pages[key]=model.anexos.pages[key];
  if(model?.auxilioProporcional){model.pages.a=[model.auxilioProporcional.page];model.v='16.12.2026 · 05';}
  if(!model?.pages)throw Error('Modelo de contratação indisponível na biblioteca do RH.');
  if(!admAllowed()||getF(S.fichaId)!==f||document.getElementById('admission-form'))return;
@@ -1629,7 +1634,11 @@ A.admission=async()=>{
  <p class="sub">${esc(f.nome)} · ${esc(f.id)} · ${esc(cargo)}</p>
  <p><b>${esc(model.empresa)}</b> · CNPJ ${esc(model.cnpj)}</p>
  ${companies.length>1?'<label><input type="checkbox" required> Confirmo a empregadora indicada acima para este vínculo.</label>':''}
- <div style="display:flex;flex-wrap:wrap;margin:12px 0">${check('c','Contrato de trabalho',true)}${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}${check('g','Regulamento interno',!!model.regulamento)}${check('p','Prorrogação avulsa',false)}</div>
+ <div style="margin:12px 0">
+ <b>Contratação</b><div style="display:flex;flex-wrap:wrap">${check('c','Contrato de trabalho',true)}${check('g','Regulamento interno',!!model.regulamento)}${check('p','Prorrogação avulsa',false)}</div>
+ <b>Benefícios e incentivos</b><div style="display:flex;flex-wrap:wrap">${check('a','Alimentação',true)}${check('s','SLA',tech)}${check('r','Reparos e reparabilidade',tech)}</div>
+ <b>Privacidade e responsabilidade</b><div style="display:flex;flex-wrap:wrap">${check('sig','Confidencialidade',!!model.pages.sig)}${check('lgpd','Privacidade e LGPD',!!model.pages.lgpd)}${check('mon','Câmeras e sistemas',!!model.pages.mon)}${check('equip','Equipamentos de clientes',!!model.pages.equip&&admEquipment(tech,f.cargo))}</div>
+ <div data-review class="salary-warning" hidden>Antes de colher assinaturas, confira com o RH as finalidades do compartilhamento entre empresas, o uso da biometria e os prazos de guarda.</div></div>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px">
  ${field('date','Admissão',f.dataAdmissao?.slice(0,10)||salaryTodayUI(),'date')}
  <div class="fld"><label for="adm-tipo">Modalidade</label><select name="tipo" id="adm-tipo"><option value="exp">Experiência de 45 dias · prorrogação opcional</option><option value="ind">Prazo indeterminado</option></select></div>
@@ -1647,7 +1656,7 @@ A.admission=async()=>{
  document.body.appendChild(ov);
  const form=ov.querySelector('form'),e=form.elements,btn=form.querySelector('[type=submit]'),alert=form.querySelector('[role=alert]');
  form.querySelector('[data-close]').onclick=()=>ov.remove();
- const selected=()=>['c','a','s','r','g','p'].filter(k=>e[k].checked);
+ const selected=()=>['c','a','s','r','g','sig','lgpd','mon','equip','p'].filter(k=>e[k].checked);
  let manualAux=false;
  function refresh(){
  const keys=selected(),contract=e.c.checked,extend=e.p.checked,benefits=e.a.checked||e.s.checked||e.r.checked;
@@ -1657,7 +1666,9 @@ A.admission=async()=>{
  btn.disabled=true;e.ack.checked=false;e.ack.required=false;e.ack.parentElement.hidden=true;
  const info=form.querySelector('[data-info]');info.textContent='';alert.textContent='';
  try{
+ form.querySelector('[data-review]').hidden=!(e.lgpd.checked||e.mon.checked);
  if(!keys.length)throw Error('Selecione um documento.');
+ if(keys.some(k=>!model.pages[k]?.length))throw Error('Modelo indisponível. Atualize o RH ou desmarque o documento.');
  const d=admDates(e.date.disabled?salaryTodayUI():e.date.value),notes=[];
  if(e.g.checked){
  if(!model.regulamento)throw Error('Regulamento indisponível na biblioteca do RH.');
@@ -1679,14 +1690,15 @@ A.admission=async()=>{
    notes.push('Alimentação de '+a.inicioAux+' a '+a.fimAux+' · crédito até '+a.prazoAux,a.contaAux);
    if(e.date.value!==e.auxDate.value)notes.push('O início do auxílio difere da admissão. Para reemitir o termo original, ajuste a data do auxílio.');
  }
+ if(extras.some(k=>e[k].checked))notes.push('Termos adicionais · emissão em '+fmtDate(salaryTodayUI()));
  if(e.s.checked)notes.push('Primeiro mês de apuração do SLA: '+d.corte);
  if(e.r.checked)notes.push('Reparos e reparabilidade: '+d.mes);
  info.textContent=notes.join('\n');btn.disabled=false;
  }catch(err){alert.textContent=err.message}
  }
- for(const k of ['c','a','s','r','g','p','date','tipo','auxDate'])e[k].onchange=()=>{
- if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r','g'])e[x].checked=false;
- if(['c','a','s','r','g'].includes(k)&&e[k].checked)e.p.checked=false;
+ for(const k of ['c','a','s','r','g','sig','lgpd','mon','equip','p','date','tipo','auxDate'])e[k].onchange=()=>{
+ if(k==='p'&&e.p.checked)for(const x of ['c','a','s','r','g','sig','lgpd','mon','equip'])e[x].checked=false;
+ if(['c','a','s','r','g','sig','lgpd','mon','equip'].includes(k)&&e[k].checked)e.p.checked=false;
  if(k==='auxDate')manualAux=true;
  if(k==='date'){e.vig.value=e.date.value;if(!manualAux)e.auxDate.value=salaryTodayUI();}
  refresh();

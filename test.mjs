@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.25.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.26.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -471,7 +471,9 @@ test('Regulamento tem emissão própria, integra o pacote e fica fora da prorrog
  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
  const selected=html.match(/const selected=\(\)=>\['c','a'.*?;/)[0];
  const choose=vm.runInNewContext('(e)=>{'+selected+'return selected()}');
- const pick=keys=>Array.from(choose(Object.fromEntries([...'casrgp'].map(k=>[k,{checked:keys.includes(k)}]))));
+ const pick=keys=>Array.from(choose(Object.fromEntries([...'casrgp','sig','lgpd','mon','equip'].map(k=>[k,{checked:keys.includes(k)}]))));
+ assert.deepEqual(pick(['equip','sig','mon','lgpd']),['sig','lgpd','mon','equip']);
+ assert.deepEqual(pick(['mon']),['mon']);
  assert.deepEqual(pick('g'),['g']);
  assert.deepEqual(pick('gcras'),[...'casrg']);
  assert.deepEqual(pick('p'),['p']);
@@ -486,4 +488,12 @@ test('Canal sem login envia protocolo sem identidade e consulta com o mesmo cód
  for(const form of forms)await form.onsubmit({preventDefault(){}});
  assert.deepEqual(calls,[{message:'Mensagem de teste',route:'independente',op:'enviar',code},{op:'consultar',code}]);
  assert.ok(forms[0].nextElementSibling.textContent.includes(code));
+});
+
+test('Termo de guarda sugerido por atividade e disponível para seleção manual',()=>{
+ const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+ const match=vm.runInNewContext('('+html.slice(html.indexOf('function admEquipment('),html.indexOf('A.admission=async'))+')');
+ for(const role of ['Auxiliar de Logística','Expedição','Almoxarife','Estoquista'])assert.equal(match(false,role),true);
+ assert.equal(match(false,'Financeiro'),false);
+ assert.equal(match(true,'Técnico em Eletrônica'),true);
 });
