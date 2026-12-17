@@ -438,7 +438,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.28.1";
+const APP_VER = "1.28.2";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -891,7 +891,7 @@ function startApp(){
   void autoConnectFiles();
 }
 let peopleOffset=0;
-function go(v){ const restore=v==="func"&&S.view==="ficha"; S.view=v; if(v!=="ficha") S.fichaId=null; render(); if(v==="library")void A.loadLibrary(); window.scrollTo(0,restore?peopleOffset:0); }
+function go(v){ document.querySelector('[data-rh-download]')?.dispose(); const restore=v==="func"&&S.view==="ficha"; S.view=v; if(v!=="ficha") S.fichaId=null; render(); if(v==="library")void A.loadLibrary(); window.scrollTo(0,restore?peopleOffset:0); }
 function render(){
   const employeeOnly=!!PORTAL_DATA_META?.employeeOnly;
   const visibleNav = employeeOnly ? EMP_NAV : NAV.filter(n=>n.v!=="library"||canUseLibrary());
@@ -2149,15 +2149,45 @@ A.librarySave=async(path,body)=>{try{busy(true);const result=await rhApi(path,{m
 A.libraryDocument=(id='')=>{if(!LIBRARY?.edit)return;const d=LIBRARY.library.documentos.find(x=>x.id===id)||{};if(!LIBRARY.library.categorias.length){toast('Cadastre uma categoria primeiro.');A.libraryCategories();return;}openForm(id?'Editar documento':'Adicionar documento à biblioteca',[
 {k:'titulo',label:'Nome de exibição',req:true,full:1},{k:'categoriaId',label:'Categoria',type:'select',opts:LIBRARY.library.categorias.map(c=>[c.id,c.nome]),req:true,full:1},{k:'file',label:id?'Substituir anexo (opcional) — atual: '+d.nome:'Anexo (até 10 MB)',type:'file',accept:'.pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp',req:!id,full:1},{k:'descricao',label:'Descrição ou observação',type:'textarea'},{k:'versao',label:'Versão',ph:'Ex.: 1.0'},{k:'revisao',label:'Data de revisão',type:'date'}],d,async values=>{const body=new FormData();body.append('revision',LIBRARY.revision);body.append('id',id);for(const [key,value] of Object.entries(values))if(value!==null&&value!==undefined)body.append(key,value);return A.librarySave('/library/documents',body);});};
 A.libraryArchive=async(id,archive)=>{if(!LIBRARY?.edit)return;if(await A.librarySave('/library/documents',{id,revision:LIBRARY.revision,action:archive?'archive':'restore'}))render();};
-function saveLibraryFile(src,name){
-  const link=document.createElement('a');
-  link.href=src;
-  link.download=name;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  toast("Arquivo conferido. Download solicitado ao navegador.");
+function downloadLink(src,name){
+  const a=document.createElement('a');
+  a.href=src;
+  a.download=name;
+  a.className='btn sec sm';
+  a.textContent='Baixar';
+  return a;
 }
+
+function saveLibraryFile(src,name){
+  // A solicitação automática pode ser ignorada em navegadores incorporados.
+  // Mantenha um link real para repetir o gesto, sem outra consulta ao servidor.
+  document.querySelector('[data-rh-download]')?.dispose();
+  const notice=document.createElement('div');
+  notice.dataset.rhDownload='';
+  notice.setAttribute('role','region');
+  notice.setAttribute('aria-label','Download do anexo');
+  notice.style.cssText='position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:9999;display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px;width:min(92vw,580px);background:var(--lv-panel,#fff);color:var(--lv-ink,#153c6c);border:1px solid #879bb1;border-radius:12px;box-shadow:0 4px 24px #0002';
+  const message=document.createElement('span');
+  message.setAttribute('role','status');
+  message.style.cssText='flex:1 1 180px;overflow-wrap:anywhere;font-size:.9rem';
+  message.textContent='Download solicitado para '+name+'. Se não iniciar, tente novamente.';
+  const link=downloadLink(src,name);
+  link.textContent='Tentar novamente';
+  const close=document.createElement('button');
+  close.className='btn ghost sm';
+  close.textContent='Fechar';
+  let timer;
+  close.onclick=notice.dispose=()=>{
+    clearTimeout(timer);
+    notice.remove();
+    setTimeout(()=>URL.revokeObjectURL(src),60000);
+  };
+  notice.append(message,link,close);
+  document.body.appendChild(notice);
+  timer=setTimeout(notice.dispose,30000);
+  link.click();
+}
+
 async function libraryFile(item,download){
   const mismatch='O arquivo recebido não corresponde ao cadastro. Atualize a Biblioteca e tente novamente.';
   if(!item.arquivo?.startsWith('biblioteca/'+item.id+'/'))throw new Error(mismatch);
@@ -2166,26 +2196,111 @@ async function libraryFile(item,download){
   if(item.mime==='application/pdf'&&await blob.slice(0,5).text()!=='%PDF-')throw new Error(mismatch);
   return blob;
 }
-function showPrivateFile(blob,item,download){
-    const src=URL.createObjectURL(blob);
-    if(download||!['application/pdf','image/png','image/jpeg','image/webp'].includes(item.mime)){
-      saveLibraryFile(src,item.nome);
-      setTimeout(()=>URL.revokeObjectURL(src),60000);
-      return;
+async function previewPdf(view,blob,content){
+  const status=document.createElement('span');
+  status.setAttribute('role','status');
+  status.textContent='Carregando PDF…';
+  const controls=document.createElement('div');
+  controls.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;margin:0 0 10px';
+  controls.append(status);
+  content.before(controls);
+  let task,render,doc,page=1,zoom=1;
+  view.addEventListener('close',()=>{
+    render?.cancel();
+    task?.destroy().catch(()=>{});
+    content.replaceChildren();
+  },{once:true});
+  try{
+    // Renderização local. Apenas os bytes autenticados chegam ao leitor.
+    const pdf=await import('./pdfjs-5.6.205/pdf.min.mjs');
+    pdf.GlobalWorkerOptions.workerSrc=new URL('./pdfjs-5.6.205/pdf.worker.min.mjs',document.baseURI).href;
+    const data=await blob.arrayBuffer();
+    if(!view.open)return;
+    task=pdf.getDocument({data,isEvalSupported:false,useWasm:false,enableXfa:false});
+    doc=await task.promise;
+    if(!view.open)return;
+    const button=(text,label,action)=>{
+      const b=document.createElement('button');
+      b.className='btn ghost sm';
+      b.textContent=text;
+      b.setAttribute('aria-label',label);
+      b.onclick=action;
+      controls.append(b);
+      return b;
+    };
+    const prev=button('‹','Página anterior',()=>draw(page-1,zoom));
+    controls.append(status);
+    const next=button('›','Próxima página',()=>draw(page+1,zoom));
+    const minus=button('−','Diminuir zoom',()=>draw(page,zoom-.5));
+    const plus=button('+','Aumentar zoom',()=>draw(page,zoom+.5));
+    async function draw(number,factor){
+      const all=[prev,next,minus,plus];
+      all.forEach(b=>b.disabled=true);
+      status.textContent='Carregando página '+number+'…';
+      try{
+        const sheet=await doc.getPage(number);
+        if(!view.open)return;
+        const unit=sheet.getViewport({scale:1});
+        const width=Math.max(1,content.clientWidth-4)*factor;
+        // Uma página por vez e limite de pixels para celulares.
+        const scale=Math.min(width/unit.width*Math.min(2,window.devicePixelRatio||1),
+          Math.sqrt(5000000/(unit.width*unit.height)),4096/Math.max(unit.width,unit.height));
+        const viewport=sheet.getViewport({scale});
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.ceil(viewport.width);
+        canvas.height=Math.ceil(viewport.height);
+        canvas.style.cssText='display:block;margin:auto;background:white;max-width:none;width:'+(factor*100)+'%;height:auto';
+        canvas.setAttribute('aria-label','Página '+number+' do PDF');
+        render=sheet.render({canvasContext:canvas.getContext('2d'),viewport});
+        await render.promise;
+        if(!view.open)return;
+        sheet.cleanup();
+        content.replaceChildren(canvas);
+        content.scrollTo(0,0);
+        page=number;zoom=factor;
+        status.textContent='Página '+page+' de '+doc.numPages;
+      }catch{
+        if(view.open)status.textContent='Falha na página '+number+'. Use Baixar para abrir o original.';
+      }finally{
+        prev.disabled=page<=1;next.disabled=page>=doc.numPages;
+        minus.disabled=zoom<=1;plus.disabled=zoom>=3;
+      }
     }
-    const view=document.createElement('dialog');
-    view.style.cssText='width:min(960px,96vw);max-width:96vw;padding:14px;border:0;border-radius:14px;background:var(--lv-panel,#fff);color:var(--lv-ink,#153c6c)';
-    view.setAttribute('aria-label',item.titulo);
-    view.innerHTML='<div class="acts" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><b style="flex:1;overflow-wrap:anywhere"></b><button class="btn sec sm">Baixar</button><button class="btn ghost sm">Fechar</button></div>';
-    view.querySelector('b').textContent=item.titulo;
-    const [save,close]=view.querySelectorAll('button');
-    save.onclick=()=>saveLibraryFile(src,item.nome);
-    close.onclick=()=>view.close();
-    const preview=document.createElement(item.mime==='application/pdf'?'iframe':'img');
-    preview.title=item.nome;preview.src=src;preview.style.cssText='width:100%;height:72dvh;object-fit:contain;border:0';
-    view.appendChild(preview);
-    view.onclose=()=>{view.remove();setTimeout(()=>URL.revokeObjectURL(src),60000)};
-    document.body.appendChild(view);view.showModal();
+    await draw(1,1);
+  }catch(error){
+    if(view.open)status.textContent=error.name==='PasswordException'?'PDF protegido. Baixe o arquivo para abrir com sua senha.':'Não foi possível mostrar o PDF. Use Baixar para abrir o original.';
+  }
+}
+
+function showPrivateFile(blob,item,download){
+  const src=URL.createObjectURL(blob);
+  if(download||!['application/pdf','image/png','image/jpeg','image/webp'].includes(item.mime)){
+    saveLibraryFile(src,item.nome);
+    return;
+  }
+  const view=document.createElement('dialog');
+  view.style.cssText='width:min(960px,96vw);max-width:96vw;max-height:94dvh;padding:14px;border:0;border-radius:14px;background:var(--lv-panel,#fff);color:var(--lv-ink,#153c6c)';
+  view.setAttribute('aria-label',item.titulo);
+  view.innerHTML='<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><b style="flex:1 1 150px;overflow-wrap:anywhere"></b><button class="btn ghost sm">Fechar</button></div><div tabindex="0" style="overflow:auto;max-height:68dvh;overscroll-behavior:contain"></div>';
+  view.querySelector('b').textContent=item.titulo;
+  const close=view.querySelector('button');
+  const link=downloadLink(src,item.nome);
+  close.before(link);
+  close.onclick=()=>view.close();
+  const content=view.lastElementChild;
+  view.onclose=()=>{view.remove();setTimeout(()=>URL.revokeObjectURL(src),60000)};
+  document.body.appendChild(view);
+  view.showModal();
+  if(item.mime==='application/pdf'){
+    previewPdf(view,blob,content);
+  }else{
+    const img=document.createElement('img');
+    img.alt=item.nome;
+    img.style.cssText='display:block;width:100%;max-height:68dvh;object-fit:contain';
+    img.onerror=()=>{content.textContent='Imagem indisponível. Use Baixar para abrir o original.'};
+    img.src=src;
+    content.append(img);
+  }
 }
 async function staffPreview(path,vacation=false,download=false,employeeId=''){
   if(employeeId&&path.split('/')[1]!==String(employeeId))throw new Error('O arquivo não corresponde ao funcionário.');
@@ -2195,7 +2310,7 @@ async function staffPreview(path,vacation=false,download=false,employeeId=''){
 }
 async function openPrivate(path,vacation,download,employeeId){
   busy(true);
-  try{await staffPreview(path,vacation,download,employeeId)}
+  document.querySelector('[data-rh-download]')?.dispose(); try{await staffPreview(path,vacation,download,employeeId)}
   catch(e){toast(e.message||'Arquivo indisponível.')}
   finally{busy(false)}
 }
@@ -2204,7 +2319,7 @@ A.libraryOpen=async(id,download,button)=>{
   if(libraryBusy.has(id))return;
   const item=LIBRARY?.library.documentos.find(d=>d.id===id);
   if(!item)return toast('Atualize a Biblioteca e tente novamente.');
-  libraryBusy.add(id);
+  document.querySelector('[data-rh-download]')?.dispose(); libraryBusy.add(id);
   const label=button.textContent;
   button.disabled=true;button.textContent='Carregando…';
   try{

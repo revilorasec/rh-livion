@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.1"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.2"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -610,4 +610,31 @@ test('Aviso de entrega aparece em cada página dos documentos de contratação',
  assert.equal(pdf.getNumberOfPages(),15);
  assert.deepEqual(labels.map(x=>x.page),Array.from({length:14},(_,i)=>i+1));
  assert.ok(labels.every(l=>l.y>43&&l.y<72&&l.align==='right'&&l.size===8));
+});
+
+test('download privado repete o mesmo blob e encerra o aviso anterior',()=>{
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  const code=html.slice(html.indexOf('function downloadLink('),html.indexOf('async function libraryFile('));
+  const downloads=[],timers=new Map(),revoked=[];
+  let notice;
+  const document={
+    createElement:()=>({style:{},dataset:{},setAttribute(){},
+      append(...children){this.children=children;},
+      remove(){notice=null;},
+      click(){downloads.push([this.href,this.download]);}
+    }),
+    querySelector:()=>notice,
+    body:{appendChild(el){notice=el;}}
+  };
+  const env={document,URL:{revokeObjectURL:u=>revoked.push(u)},setTimeout:(fn,ms)=>{timers.set(fn,ms);return fn},clearTimeout:fn=>timers.delete(fn)};
+  vm.runInNewContext(code,env);
+  env.saveLibraryFile('blob:primeiro','arquivo.pdf');
+  notice.children[1].click();
+  assert.deepEqual(downloads,[['blob:primeiro','arquivo.pdf'],['blob:primeiro','arquivo.pdf']]);
+  env.saveLibraryFile('blob:outro','outro.pdf');
+  assert.equal(notice.children[1].href,'blob:outro');
+  notice.children[2].onclick();
+  assert.equal(notice,null);
+  for(const [fn,ms] of timers)if(ms===60000)fn();
+  assert.deepEqual(revoked,['blob:primeiro','blob:outro']);
 });
