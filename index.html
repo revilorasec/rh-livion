@@ -438,7 +438,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.28.2";
+const APP_VER = "1.28.3";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -893,6 +893,7 @@ function startApp(){
 let peopleOffset=0;
 function go(v){ document.querySelector('[data-rh-download]')?.dispose(); const restore=v==="func"&&S.view==="ficha"; S.view=v; if(v!=="ficha") S.fichaId=null; render(); if(v==="library")void A.loadLibrary(); window.scrollTo(0,restore?peopleOffset:0); }
 function render(){
+  if(MAP){MAP.remove();MAP=null;}
   const employeeOnly=!!PORTAL_DATA_META?.employeeOnly;
   const visibleNav = employeeOnly ? EMP_NAV : NAV.filter(n=>n.v!=="library"||canUseLibrary());
   const navHtml = on => visibleNav.map(n=>`<button class="${S.view===n.v||(S.view==="ficha"&&n.v==="func")?"on":""}" onclick="go('${n.v}')">${ICONS[n.ic]}${on?"":"<span>"}${n.l}${on?"":"</span>"}</button>`).join("");
@@ -917,7 +918,7 @@ function render(){
   if(S.view==="ferias"&&!employeeOnly)vacFilter();
   hydrateAvatars();
   paintLogo();
-  if(S.view==="mapa") initMapa();
+  if(S.view==="mapa"&&!employeeOnly) initMapa();
 }
 function paintLogo(){
   if(!LOGO_URL) return;
@@ -3155,7 +3156,7 @@ async function geoQuery(q){
   if(wait) await new Promise(r=>setTimeout(r, wait));
   lastGeo = Date.now();
   try{
-    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&accept-language=pt-BR&q="+encodeURIComponent(q));
+    const r = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=br&accept-language=pt-BR&q="+encodeURIComponent(q),{signal:AbortSignal.timeout(8500)});
     if(!r.ok) return null;
     const j = await r.json();
     return j[0] ? [+j[0].lat, +j[0].lon] : null;
@@ -3177,69 +3178,239 @@ function geoVariants(q){
   }
   return out;
 }
-async function geocode(q){
-  if(!q) return null;
-  const c = geoCache();
-  if(q in c && c[q]) return c[q];       // usa só acertos em cache
-  for(const variant of geoVariants(q)){
-    const v = await geoQuery(variant);
-    if(v){ geoSet(q, v); return v; }
-  }
-  // não encontrou em nenhuma variação — não guarda null para poder tentar de novo depois
-  return null;
+const mapFilters={status:"Ativo",cargo:"",project:""};
+let mapQueue=Promise.resolve();
+function mapTeam(){
+  return DB.funcionarios.filter(f=>(mapFilters.status==="Todos"||f.status===mapFilters.status)
+    &&(!mapFilters.cargo||f.cargo===mapFilters.cargo)
+    &&(!mapFilters.project||f.projetos?.some(a=>a.projetoId===mapFilters.project&&!a.fim)));
 }
 function vMapa(){
-  const cargosEx = [...new Set(DB.funcionarios.map(f=>f.cargo).filter(Boolean))].sort();
-  return `
+  const statuses=[...new Set(["Ativo","Todos",...DB.funcionarios.map(f=>f.status).filter(Boolean)])];
+  const roles=[...new Set(DB.funcionarios.map(f=>f.cargo).filter(Boolean))].sort();
+  if(!roles.includes(mapFilters.cargo))mapFilters.cargo="";
+  if(!DB.projetos.some(p=>p.id===mapFilters.project))mapFilters.project="";
+  const option=(key,label,sel)=>'<option value="'+esc(key)+'" '+(key===sel?'selected':'')+'>'+esc(label)+'</option>';
+  return `<style>
+  .team-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(290px,340px);gap:12px}
+  .team-layout .card{padding:8px;margin:0;min-width:0}
+  #map,#team-list{height:clamp(410px,65dvh,900px)}
+  #map{border-radius:12px;isolation:isolate;background:var(--gray-soft)}
+  #team-list{overflow:auto}
+  .team-entry{border-bottom:1px solid var(--line,#dae4ef);padding:10px}
+  .team-open,.team-choice{display:flex;align-items:center;width:100%;gap:10px;background:transparent;text-align:left;color:inherit;font:inherit;border:0;padding:4px;cursor:pointer;overflow-wrap:anywhere}
+  .team-open:hover,.team-choice:hover,.team-entry.selected{background:var(--brand-soft);border-radius:10px}
+  .team-entry small,.team-choice small{display:block;margin-top:3px;font-size:12px;line-height:1.4}
+  .team-entry .pending{color:#995113}
+  .team-actions{display:flex;gap:12px;margin:5px 0 0 52px;flex-wrap:wrap}
+  .team-actions button{font-size:12px;font-weight:700;cursor:pointer;border:none;background:transparent;padding:3px;color:var(--brand)}
+  .map-face.av{width:38px;height:38px;overflow:hidden;position:relative;border:2px solid white;box-shadow:0 1px 5px #10244245;font-size:13px;color:#17365e;background:#e0efff}
+  .map-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  #map .map-face{box-shadow:0 0 0 2px #146caf,0 3px 9px #091e4260}
+  .team-count{position:absolute;right:-7px;top:-7px;min-width:21px;line-height:21px;border-radius:15px;background:#103262;color:white;text-align:center;font-weight:700;border:1px solid white}
+  .team-popup{max-height:220px;min-width:190px;overflow:auto}
+  #map-instruction:not(:empty){padding:10px;background:var(--brand-soft);margin-bottom:8px}
+  @media(max-width:800px){.team-layout{grid-template-columns:1fr}#map{height:50dvh}#team-list{height:auto;max-height:50dvh}}
+  </style>
   <div class="h1">Mapa da equipe</div>
-  <div class="sub" id="mapstatus">Onde os funcionários moram e onde estão os projetos</div>
-  <div class="chips">${["Ativo","Todos","Candidato","Demitido","Pediu Demissão"].map(c=>`<button class="chip ${S.filtro===c?"on":""}" onclick="A.filtrar('${c}')">${c==="Todos"||c==="Pediu Demissão"?c:c+"s"}</button>`).join("")}</div>
+  <div class="sub" id="mapstatus" role="status">Localizando a equipe…</div>
+  <div class="chips" id="mapfilters">${statuses.map(c=>`<button class="chip ${mapFilters.status===c?"on":""}" data-status="${esc(c)}">${esc(c==="Ativo"?"Ativos":c)}</button>`).join("")}</div>
   <div class="selrow">
-    <select onchange="A.fCargo(this.value)"><option value="">Cargo: todos</option>${cargosEx.map(c=>`<option ${S.fCargo===c?"selected":""} value="${esc(c)}">${esc(c)}</option>`).join("")}</select>
-    <select onchange="A.fProj(this.value)"><option value="">Projeto: todos</option>${DB.projetos.map(p=>`<option ${S.fProj===p.id?"selected":""} value="${p.id}">${esc(p.icone||"")} ${esc(p.nome)}</option>`).join("")}</select>
+    <select aria-label="Cargo" id="map-role"><option value="">Cargo: todos</option>${roles.map(c=>option(c,c,mapFilters.cargo)).join("")}</select>
+    <select aria-label="Projeto" id="map-project"><option value="">Projeto: todos</option>${DB.projetos.map(p=>option(p.id,p.nome,mapFilters.project)).join("")}</select>
+    <button class="btn ghost sm" id="map-fit">Enquadrar equipe</button>
   </div>
-  <div class="card" style="padding:8px"><div id="map" style="height:62dvh;border-radius:12px;background:var(--gray-soft)"></div></div>
-  <div class="sub" style="margin-top:10px">🔵 funcionário (iniciais) · emoji = projeto (cada projeto pode ter vários locais — defina em “Locais no mapa” ao editá-lo). Filtre por um projeto para ver seus locais e sua equipe. Endereços vêm do cadastro pessoal.</div>`;
+  <div class="team-layout">
+    <div class="card"><div id="map-instruction"></div><div id="map"></div></div>
+    <div class="card"><div id="team-list" aria-label="Funcionários do mapa"></div></div>
+  </div>
+  <div class="sub" style="margin-top:10px">Selecione uma foto para ver a ficha. O número indica pessoas próximas. As posições por rua ou município são aproximadas. Os ícones dos projetos indicam os locais de trabalho.</div>`;
 }
+function teamQueries(address){
+  // Somente logradouro e município públicos, sem número, complemento, CEP ou identificação.
+  const clean=address.replace(/(?:CEP\s*:?\s*)?\b\d{5}-?\d{3}\b/gi,"").replace(/^\s*[-,]/,"").trim();
+  const parts=clean.split(/\s*[,;–—/]\s*|\s+-\s+/).map(x=>x.trim()).filter(x=>x&&!/^brasil$/i.test(x));
+  const uf=/^[A-Z]{2}$/i.test(parts.at(-1)||"")?parts.pop():"";
+  const city=(parts.at(-1)||"").replace(/^(?:.*\s)?(santa rita do sapuca[ií]|pouso alegre)$/i,"$1");
+  const street=(parts[0]||"").replace(/\s+-\s*.*$/,"").replace(/\s+\d+\w*$/,"").replace(/^R\.\s*/i,"Rua ").replace(/^Av\.\s*/i,"Avenida ");
+  if((parts.length<2&&!uf&&!/^(santa rita do sapuca[ií]|pouso alegre)$/i.test(city))||!/^[\p{L} '.-]{3,70}$/u.test(city)||/^(rua|av\.?|avenida|bairro|apto|casa|lote|quadra|nº|cep)\s/i.test(city))return [];
+  const locality=[city,uf,"Brasil"].filter(Boolean).join(", ");
+  const out=[];
+  if(parts.length>1&&/^(rua|avenida|alameda|travessa|praça|estrada|rodovia)\s/i.test(street)&&street.length<100&&!/\b(apto?|casa|bloco|lote|quadra|nº)\b/i.test(street))
+    out.push([street+", "+locality,"Rua aproximada"]);
+  out.push([locality,"Município aproximado"]);
+  return out;
+}
+function mapPoint(g){return Array.isArray(g)&&g.length===2&&g.every(Number.isFinite)&&g[0]>=-34&&g[0]<=6&&g[1]>=-74&&g[1]<=-32}
+function mapGroups(items,map){
+  const groups=[];
+  for(const item of items){
+    const point=map.latLngToLayerPoint(item.g);
+    let group=groups.find(x=>x.point.distanceTo(point)<49);
+    if(!group)groups.push(group={point,items:[]});
+    group.items.push(item);
+  }
+  return groups.map(x=>x.items);
+}
+function mapFace(f){
+  const face=document.createElement("span");
+  face.className="av map-face";
+  face.textContent=initials(f.nome);
+  if(f.foto&&f.pasta)thumbUrl("Funcionarios/"+f.pasta+"/"+f.foto).then(url=>{
+    if(!url||!face.isConnected)return;
+    const img=new Image();img.alt="";img.onerror=()=>img.remove();img.src=url;face.append(img);
+  }).catch(()=>{});
+  return face;
+}
+
 async function initMapa(){
-  const el = document.getElementById("map");
-  if(!el) return;
-  try{ await ensureLeaflet(); }catch(e){ el.innerHTML = '<div class="empty">Não foi possível carregar o mapa (verifique a internet)</div>'; return; }
-  if(!document.body.contains(el)) return;
-  if(MAP){ try{ MAP.remove(); }catch(e){} MAP=null; }
-  MAP = L.map(el).setView([-14.2,-51.9], 4);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(MAP);
-  let list = DB.funcionarios.filter(f=> S.filtro==="Todos" || f.status===S.filtro);
-  if(S.fCargo) list = list.filter(f=>f.cargo===S.fCargo);
-  if(S.fProj) list = list.filter(f=>f.projetos.some(a=>a.projetoId===S.fProj && !a.fim));
-  const st = document.getElementById("mapstatus");
-  const pts = []; let sem = 0, semProj = 0;
-  // projetos (com um ou vários locais). Se um projeto está filtrado, mostra só ele.
-  const projsMapa = DB.projetos.filter(p=> (!S.fProj || p.id===S.fProj) && (p.locais&&p.locais.length));
-  for(const p of projsMapa){
-    for(const loc of p.locais){
-      if(!document.body.contains(el)) return;
-      if(st) st.textContent = "Localizando projeto: "+p.nome+"…";
-      const g = await geocode(loc); if(!g){ semProj++; continue; }
-      const equipe = DB.funcionarios.filter(f=>f.projetos.some(a=>a.projetoId===p.id&&!a.fim));
-      L.marker(g,{icon:L.divIcon({className:"", html:`<div style="font-size:28px;line-height:1;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))">${p.icone||"📌"}</div>`, iconSize:[28,28], iconAnchor:[14,14]})}).addTo(MAP)
-        .bindPopup(`<b>${esc(p.icone||"")} ${esc(p.nome)}</b><br>${esc(projClientesNome(p))}<br>📍 ${esc(loc)}${equipe.length?`<br><br><b>Equipe (${equipe.length}):</b><br>${equipe.map(f=>esc(f.nome)).join("<br>")}`:""}`);
-      pts.push(g);
+  const el=document.getElementById("map");
+  if(!el||PORTAL_DATA_META?.employeeOnly)return;
+  const byId=id=>document.getElementById(id);
+  byId("mapfilters").onclick=e=>{if(e.target.dataset.status){mapFilters.status=e.target.dataset.status;render()}};
+  byId("map-role").onchange=e=>{mapFilters.cargo=e.target.value;render()};
+  byId("map-project").onchange=e=>{mapFilters.project=e.target.value;render()};
+  const entries=mapTeam().map(f=>{
+    const end=String(f.pessoal?.endereco||"").trim(),pin=f.pessoal?.mapaResidencia;
+    const fixed=end&&pin?.endereco===end&&mapPoint(pin.ponto);
+    return {f,end,g:fixed?pin.ponto:null,label:fixed?"Local confirmado":end?"Localizando…":"Sem endereço"};
+  });
+  const list=byId("team-list"),status=byId("mapstatus"),note=byId("map-instruction");
+  const canEdit=!!PORTAL_DATA_META?.permissions?.edit;
+  let map,layer,selected,editing,interacted=false,failedProjects=0;
+  const live=()=>el.isConnected&&MAP===map;
+  const located=()=>entries.filter(x=>x.g);
+  const projects=[];
+  function summary(){
+    const missing=entries.filter(x=>!x.end).length, searching=entries.filter(x=>x.label==="Localizando…").length;
+    const found=located().length,failed=entries.length-found-missing-searching;
+    status.textContent=[found+" de "+entries.length+" no mapa",missing&&missing+" sem endereço",failed&&failed+" para revisar",searching&&searching+" em busca",failedProjects&&failedProjects+" local(is) de projeto sem posição"].filter(Boolean).join(" · ");
+  }
+  function fit(){
+    const pts=located().map(x=>x.g);
+    if(!pts.length||mapFilters.project)pts.push(...projects);
+    if(pts.length)map.fitBounds(pts,{padding:[45,45],maxZoom:16,animate:false});
+  }
+  function choice(item,action){
+    const b=document.createElement("button");b.className="team-choice";
+    b.innerHTML=`<span><b>${esc(item.f.nome)}</b><small>${esc(item.label)}</small></span>`;
+    b.prepend(mapFace(item.f));b.onclick=action;
+    return b;
+  }
+  function details(item){
+    const content=document.createElement("div");content.className="team-popup";
+    content.append(choice(item,()=>A.abrirFicha(item.f.id)));
+    const addr=document.createElement("p");addr.textContent=item.end;content.append(addr);
+    const btn=document.createElement("button");btn.className="btn sec sm";btn.textContent="Abrir ficha";btn.onclick=()=>A.abrirFicha(item.f.id);content.append(btn);
+    L.popup().setLatLng(item.g).setContent(content).openOn(map);
+  }
+  function focus(item){
+    if(!map||!item.g)return A.abrirFicha(item.f.id);
+    interacted=true;selected=item;
+    for(const x of entries)x.row.classList.toggle("selected",x===item);
+    el.scrollIntoView({block:"nearest"});map.setView(item.g,item.label.startsWith("Município")?13:17,{animate:false});draw();details(item);
+  }
+  function draw(){
+    layer.clearLayers();
+    for(const group of mapGroups(located(),map)){
+      const first=group.includes(selected)?selected:group[0];
+      const icon=document.createElement("div");icon.append(mapFace(first.f));
+      if(group.length>1){const count=document.createElement("span");count.className="team-count";count.textContent=group.length;icon.append(count)}
+      const marker=L.marker(first.g,{title:group.map(x=>x.f.nome).join(", "),zIndexOffset:1000,icon:L.divIcon({className:"team-pin",html:icon,iconSize:[38,38],iconAnchor:[19,19]})}).addTo(layer);
+      marker.on("click",()=>{
+        interacted=true;
+        if(group.length===1)return focus(first);
+        const box=document.createElement("div");box.className="team-popup";
+        group.forEach(x=>box.append(choice(x,()=>focus(x))));
+        L.popup().setLatLng(first.g).setContent(box).openOn(map);
+      });
     }
   }
-  for(const f of list){
-    if(!document.body.contains(el)) return;
-    const end = f.pessoal.endereco;
-    if(!end){ sem++; continue; }
-    if(st) st.textContent = "Localizando: "+f.nome+"…";
-    const g = await geocode(end);
-    if(!g){ sem++; continue; }
-    L.marker(g,{icon:L.divIcon({className:"", html:`<div style="width:34px;height:34px;border-radius:50%;background:#1b3a6b;color:#fff;display:grid;place-items:center;font-weight:700;font-size:.7rem;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4)">${initials(f.nome)}</div>`, iconSize:[34,34], iconAnchor:[17,17]})}).addTo(MAP)
-      .bindPopup(`<b>${esc(f.nome)}</b><br>${esc(f.cargo||"")}<br>${esc(end)}<br><a href="#" onclick="A.abrirFicha('${f.id}');return false">Abrir ficha →</a>`);
-    pts.push(g);
+  function locate(item){
+    if(!map||!canEdit)return;
+    interacted=true;map.closePopup();
+    if(editing)editing.remove();
+    const pin=L.marker(item.g||map.getCenter(),{draggable:true,zIndexOffset:5000,icon:L.divIcon({className:"",html:'<span style="font-size:32px">📍</span>',iconSize:[36,40],iconAnchor:[18,39]})}).addTo(map);
+    editing=pin;map.setView(pin.getLatLng(),item.g?16:map.getZoom());
+    note.innerHTML=`<b>${esc(item.f.nome)}</b> · ${esc(item.end)}<br>Clique no mapa ou arraste o marcador até a residência. <button class="btn sec sm">Salvar posição</button> <button class="btn ghost sm">Cancelar</button>`;
+    const [save,cancel]=note.querySelectorAll("button");
+    cancel.onclick=()=>{pin.remove();editing=null;note.replaceChildren()};
+    save.onclick=async()=>{
+      const {lat,lng}=pin.getLatLng(),ponto=[lat,lng];
+      if(!mapPoint(ponto))return toast("Selecione um ponto no Brasil.");
+      const p=item.f.pessoal,old=p.mapaResidencia;
+      if(String(p.endereco||"").trim()!==item.end||getF(item.f.id)!==item.f)return toast("Reabra o mapa para atualizar o cadastro.");
+      save.disabled=cancel.disabled=true;
+      p.mapaResidencia={endereco:item.end,ponto};
+      try{if(await saveDB()){if(live()){cancel.onclick();render()}return}}catch{toast("Não foi possível salvar a posição.")}
+      if(old)p.mapaResidencia=old;else delete p.mapaResidencia;
+      save.disabled=cancel.disabled=false;
+    };
+    note.scrollIntoView({block:"nearest"});
   }
-  if(st) st.textContent = pts.length ? `${pts.length} ponto(s) no mapa${sem?` · ${sem} funcionário(s) sem endereço localizável`:""}${semProj?` · ${semProj} local(is) de projeto não localizado(s)`:""}` : "Nenhum ponto localizável — preencha o Endereço no cadastro pessoal e os Locais dos projetos (ex.: cidade, UF).";
-  if(pts.length && document.body.contains(el)) MAP.fitBounds(pts, {padding:[40,40], maxZoom:11});
+  for(const item of entries){
+    const row=item.row=document.createElement("div");row.className="team-entry";
+    const open=choice(item,()=>focus(item));open.className="team-open";row.append(open);
+    item.info=open.querySelector("small");
+    const actions=document.createElement("div");actions.className="team-actions";row.append(actions);
+    const action=(title,fn)=>{const b=document.createElement("button");b.textContent=title;b.onclick=fn;actions.append(b)};
+    action("Ficha",()=>A.abrirFicha(item.f.id));
+    if(canEdit)action(item.end?"Editar endereço":"Cadastrar endereço",()=>A.editPessoal(item.f.id));
+    if(!item.end)item.info.className="pending";
+    item.action=action;list.append(row);
+  }
+  if(!entries.length)list.textContent="Nenhum funcionário com estes filtros.";
+  summary();
+  try{await ensureLeaflet()}catch{status.textContent="Mapa indisponível. Confira a conexão e tente novamente.";entries.forEach(x=>x.info.textContent=x.end||"Sem endereço");return}
+  if(!el.isConnected)return;
+  map=MAP=L.map(el).setView([-14.2,-51.9],4);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:19}).addTo(map);
+  layer=L.layerGroup().addTo(map);
+  map.on("zoomend",draw).on("dragstart",()=>interacted=true).on("click",e=>editing?.setLatLng(e.latlng));
+  el.addEventListener("wheel",()=>interacted=true,{passive:true});
+  byId("map-fit").onclick=()=>{interacted=false;fit()};
+  for(const x of entries)if(canEdit&&x.end)x.action("Marcar no mapa",()=>locate(x));
+  draw();fit();
+  const seen=new Map();
+  async function lookup(q){
+    if(seen.has(q))return seen.get(q);
+    const key="map3:"+q,cached=geoCache()[key];
+    if(mapPoint(cached))return cached;
+    const job=mapQueue.then(()=>live()?geoQuery(q):null);
+    mapQueue=job.catch(()=>null);
+    const g=await job;
+    if(mapPoint(g))geoSet(key,g);
+    seen.set(q,mapPoint(g)?g:null);
+    return seen.get(q);
+  }
+  for(const x of entries){
+    if(!x.end||x.g)continue;
+    
+    for(const [q,label] of teamQueries(x.end)){
+      const g=await lookup(q);
+      if(!live())return;
+      if(g){x.g=g;x.label=label;break}
+    }
+    if(!x.g)x.label="Revisar endereço";
+    x.info.textContent=x.label;
+    if(!x.g)x.info.className="pending";
+    summary();draw();if(!interacted)fit();
+  }
+  for(const p of DB.projetos.filter(p=>!mapFilters.project||p.id===mapFilters.project)){
+    for(const loc of p.locais||[]){
+      let g;
+      for(const q of geoVariants(loc)){
+        g=await lookup(q);
+        if(!live())return;
+        if(g)break;
+      }
+      if(!g){failedProjects++;summary();continue}
+      const equipe=DB.funcionarios.filter(f=>f.projetos?.some(a=>a.projetoId===p.id&&!a.fim));
+      L.marker(g,{icon:L.divIcon({className:"",html:`<span style="font-size:26px">${esc(p.icone||"📌")}</span>`,iconSize:[28,28]})}).addTo(map)
+        .bindPopup(`<b>${esc(p.nome)}</b><br>${esc(projClientesNome(p))}<br>${esc(loc)}<br>${equipe.map(f=>esc(f.nome)).join("<br>")}`);
+      projects.push(g);if(!interacted)fit();
+    }
+  }
 }
 
 /* ---------------- empresas contratantes ---------------- */

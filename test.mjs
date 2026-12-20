@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.2"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.3"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -637,4 +637,34 @@ test('download privado repete o mesmo blob e encerra o aviso anterior',()=>{
   assert.equal(notice,null);
   for(const [fn,ms] of timers)if(ms===60000)fn();
   assert.deepEqual(revoked,['blob:primeiro','blob:outro']);
+});
+
+function teamMapTest(){
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+  const ctx={DB:{funcionarios:[{status:'Ativo',cargo:'A'},{status:'Ativo',cargo:'B'},{status:'Candidato'}]}};
+  vm.runInNewContext(html.slice(html.indexOf('const mapFilters='),html.indexOf('async function initMapa()'))+'\nthis.filters=mapFilters',ctx);
+  return ctx;
+}
+test('Mapa não herda filtros da lista e inclui todos os status',()=>{
+  const c=teamMapTest();
+  assert.equal(c.mapTeam().length,2);
+  c.filters.status='Todos';assert.equal(c.mapTeam().length,3);
+  c.filters.cargo='B';assert.equal(c.mapTeam().length,1);
+  c.filters.project='p';assert.equal(c.mapTeam().length,0);
+});
+test('Mapa mantém todas as pessoas ao agrupar e separar pontos',()=>{
+  const c=teamMapTest(),items=[0,0,10,100].map(g=>({g}));
+  const groups=zoom=>c.mapGroups(items,{latLngToLayerPoint:g=>({g,distanceTo:p=>Math.abs(p.g-g)*zoom})});
+  assert.equal(groups(1)[0].length,3);
+  assert.equal(groups(8)[0].length,2);
+  assert.equal(new Set(groups(8).flat()).size,4);
+});
+test('Mapa separa logradouro de número, complemento e CEP e recusa pontos fora do Brasil',()=>{
+  const c=teamMapTest();
+  const rows=c.teamQueries('Rua Modelo, 42 - Centro, Curitiba - PR, 80000-000');
+  assert.equal(rows[0][0],'Rua Modelo, Curitiba, PR, Brasil');
+  assert.equal(rows[1][0],'Curitiba, PR, Brasil');
+  assert.equal(c.teamQueries('').length,0);
+  assert.equal(c.mapPoint([0,0]),false);
+  assert.equal(c.mapPoint([-23,-46]),true);
 });
