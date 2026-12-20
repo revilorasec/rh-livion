@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.4"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.29.0"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -680,4 +680,26 @@ test('Mapa usa o número do imóvel no município coberto e diferencia a posiç�
   assert.equal(match('Rua Modelo, 99, Santa Rita do Sapucaí - MG').label,'Rua aproximada');
   assert.equal(match('Rua Modelo, 10, Outra Cidade - MG'),null);
   assert.equal(match('Rua Ausente, 20, Santa Rita do Sapucaí - MG'),null);
+});
+
+test('Endereço mantém apartamento e número separados e não leva referência ao contrato',()=>{
+ const c=teamMapTest();
+ const index=c.cityIndex(JSON.parse(readFileSync(new URL('./municipios-cnefe-2022.json',import.meta.url),'utf8')));
+ assert.match(index.get('RECIFE PE'),/2611606_RECIFE/);
+ assert.match(index.get('SAO PAULO SP'),/3550308_/);
+ assert.match(index.get('BRASILIA DF'),/5300108_/);
+ const r=c.parseResidence('R. Exemplo, 12B, apto 4 - Centro, Recife - PE, 50000-000',index);
+ assert.equal(r.numero,'12B');assert.equal(r.complemento,'apto 4');assert.equal(r.uf,'PE');assert.equal(r.bairro,'Centro');
+ r.referencia='portão';assert.equal(c.fullResidence(r),'R. Exemplo, 12B, apto 4 - Centro, Recife - PE, 50000-000');
+ assert.equal(c.cepText('01.001-000'),'01001-000');
+});
+test('O IBGE distingue estimativa, número e divergência de CEP',()=>{
+ const c={self:{}};
+ vm.runInNewContext(readFileSync(new URL('./rh-localizar.js',import.meta.url),'utf8'),c);
+ const rows=[10,20].map(n=>({n,g:[-8,-35+n/100000],area:'CENTRO',cep:'12345000',quality:'1'}));
+ assert.match(c.resolveStreet(rows,{number:10,cep:'11111111'}).label,/conferir CEP/);
+ assert.match(c.resolveStreet(rows,{number:16}).label,/estimativa/);
+ assert.equal(c.resolveStreet(rows,{number:15}).label,'Rua aproximada');
+ assert.equal(c.resolveStreet([...rows,{...rows[0],g:[-10,-35]}],{number:10}),null);
+ assert.equal(c.streetKey('R. São José'),'RUA SAO JOSE');
 });

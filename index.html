@@ -438,7 +438,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.28.4";
+const APP_VER = "1.29.0";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -1331,7 +1331,7 @@ function vFicha(){
   let body = S.tab==="candidato"?vCandidate(f):"";
   if(S.tab==="pessoal"){
     const p = f.pessoal;
-    const its = [["Telefone pessoal",telLink(p.telefonePessoal)],["Telefone profissional",telLink(p.telefoneProfissional)],["E-mail pessoal",mailLink(p.emailPessoal)],["E-mail profissional",mailLink(p.emailProfissional)],["Endereço",mapLink(p.endereco)],["Nascimento",p.nascimento?`${fmtDate(p.nascimento)} (${idade(p.nascimento)} anos)`:"—"],["CPF",nv(p.cpf)],["RG",nv(p.rg)],["Estado civil",nv(p.estadoCivil)],["Tipo sanguíneo",nv(p.tipoSanguineo)]];
+    const its = [["Telefone pessoal",telLink(p.telefonePessoal)],["Telefone profissional",telLink(p.telefoneProfissional)],["E-mail pessoal",mailLink(p.emailPessoal)],["E-mail profissional",mailLink(p.emailProfissional)],["Endereço",mapLink(p.endereco)+(p.residencia?.referencia?"<br>"+esc(p.residencia.referencia):"")+(p.residencia?.revisar?'<br><small class="badge b-warn">Revisar endereço</small>':"")],["Nascimento",p.nascimento?`${fmtDate(p.nascimento)} (${idade(p.nascimento)} anos)`:"—"],["CPF",nv(p.cpf)],["RG",nv(p.rg)],["Estado civil",nv(p.estadoCivil)],["Tipo sanguíneo",nv(p.tipoSanguineo)]];
     const sau = (tipo,titulo)=>`<div style="flex:1;min-width:200px"><div class="secttl"><h3 style="font-size:.9rem">${titulo} ${p.saude[tipo].length?`<span class="badge b-warn">${p.saude[tipo].length}</span>`:'<span class="badge b-ok">não</span>'}</h3><button class="btn sec sm" onclick="A.addSaude('${f.id}','${tipo}')">${ICONS.plus}</button></div>
       ${p.saude[tipo].length?p.saude[tipo].map((x,i)=>`<div class="rowitem"><div class="inf"><b>${esc(x)}</b></div><button class="iconbtn" onclick="A.delSaude('${f.id}','${tipo}',${i})">${ICONS.del}</button></div>`).join(""):`<div class="empty" style="padding:8px">Nenhum registro</div>`}</div>`;
     body = `<div class="card"><div class="secttl"><h3>Dados pessoais</h3><button class="btn sec sm" onclick="A.editPessoal('${f.id}')">${ICONS.edit} Editar</button></div>
@@ -1646,12 +1646,14 @@ function staffGroups(ov,fields){
  if(field('perfilRh')){
  group('Identificação e vínculo',['nome','status','empresa','cargo','nivel','dataAdmissao','dataDemissao']);
  group(field('_curriculo')?'Contato e currículo':'Perfil profissional',['telefone','email','linkedin','_curriculo']);
+ if(field('cep'))group('Endereço residencial',residenceFields.map(f=>f.k));
  group('Acesso ao Portal',['perfilRh','loginEmail']);
  const profile=ov.querySelector('#ff_perfilRh');
  const show=()=>field('loginEmail').hidden=profile.value!=='FUNCIONARIO';
  profile.addEventListener('change',show);show();
  }else if(field('telefonePessoal')){
- group('Contato',['telefonePessoal','emailPessoal','telefoneProfissional','emailProfissional','endereco']);
+ group('Contato',['telefonePessoal','emailPessoal','telefoneProfissional','emailProfissional']);
+ group('Endereço residencial',residenceFields.map(f=>f.k));
  group('Identificação',['nascimento','cpf','rg','estadoCivil','tipoSanguineo']);
  group('Observações',['observacoes']);
  }
@@ -1740,7 +1742,7 @@ function openForm(title, fields, values, onSave){
   };
   ov.addEventListener("input", e=>{ const k = e.target.dataset ? e.target.dataset.mask : ""; if(k) e.target.value = fmtMask(e.target.value, k); });
   if(fields.some(f=>f.employeeLevel||f.k==='telefonePessoal')){
-    staffGroups(ov,fields);rhEditor(ov);
+    staffGroups(ov,fields);rhEditor(ov);if(ov.querySelector('#ff_cep'))bindResidence(ov,values);
   }
   if(fields.some(f=>f.employeeLevel))bindEmployeeLevels(ov,values);
   return ov;
@@ -2604,7 +2606,79 @@ const fDados = f => [
   {k:"perfilRh", label:"Acesso do funcionário", type:"select", opts:[["OPERACIONAL","Sem acesso individual"],["FUNCIONARIO","Funcionário — vê somente os próprios dados"]], full:1},
   {k:"loginEmail", label:"E-mail exato para entrar no RH", type:"email", full:1, ph:"nome@livionsolutions.com.br"},
 ];
+const residenceFields=[
+ {k:'cep',label:'CEP',ph:'00000-000'},
+ {k:'uf',label:'Estado (UF)',type:'select',opts:['','AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']},
+ {k:'logradouro',label:'Logradouro',full:1,ph:'Rua, avenida, estrada…'},
+ {k:'numero',label:'Número',ph:'Ex. 123, 20A ou S/N'},
+ {k:'complemento',label:'Complemento',ph:'Apto, bloco, casa, lote…'},
+ {k:'bairro',label:'Bairro ou distrito'},
+ {k:'cidade',label:'Cidade'},
+ {k:'referencia',label:'Ponto de referência (opcional)',full:1}
+];
+function takeResidence(v,p={}){
+ const r={};
+ for(const {k} of residenceFields){if(v[k])r[k]=v[k];delete v[k]}
+ const prev=p.residencia||{};
+ const changed=residenceFields.some(({k})=>k!=='referencia'&&(r[k]||'')!==(prev[k]||''));
+ if(p.endereco&&!changed)return {residencia:{...prev,referencia:r.referencia||null},endereco:p.endereco};
+ if(!Object.keys(r).length&&!p.endereco)return {};
+ const endereco=fullResidence(r);
+ if(p.endereco)r.original=prev.original||p.endereco;
+ if(endereco&&(!r.numero||!r.logradouro||!r.cidade||!r.uf||!r.cep||!r.bairro))r.revisar=true;
+ return {residencia:r,endereco:endereco||null,...(p.mapaResidencia&&endereco!==p.endereco?{mapaResidencia:null}:{})};
+}
+function bindResidence(ov,values){
+ const q=k=>ov.querySelector('#ff_'+k),cep=q('cep'),section=cep.closest('.rh-group');
+ const note=document.createElement('div');note.className='field-hint';note.setAttribute('role','status');
+ const btn=document.createElement('button');btn.type='button';btn.className='btn ghost sm';btn.textContent='Buscar CEP';
+ cep.inputMode='numeric';cep.autocomplete='postal-code';cep.after(btn);
+ section.append(note);
+ const preview=document.createElement('div');preview.style.cssText='padding:10px 12px;background:var(--brand-soft);border-radius:10px;margin-top:8px;overflow-wrap:anywhere';
+ section.append(preview);
+ const original=values.residencia?.original||values.endereco;
+ if(original){const old=document.createElement('p');old.className='field-hint';old.textContent=(values.residencia?.revisar?'Confira os campos com o endereço original — ':'Endereço anterior — ')+original;section.append(old)}
+ const read=()=>Object.fromEntries(residenceFields.map(({k})=>[k,q(k).value.trim()]));
+ const show=()=>{preview.textContent=fullResidence(read())||'Digite o CEP ou preencha o endereço manualmente.'};
+ section.addEventListener('input',show);show();
+ let token=0,controller,timer;
+ const save=ov.querySelector('[data-ok]');
+ function stop(){++token;clearTimeout(timer);controller?.abort();btn.disabled=false;save.disabled=false}
+ async function search(){
+   stop();const id=token,code=cep.value.replace(/\D/g,'');
+   if(code.length!==8){note.textContent='Digite os oito números do CEP.';return}
+   controller=new AbortController();
+   const current=read();btn.disabled=save.disabled=true;note.textContent='Consultando CEP…';
+   try{
+     let found;
+     for(const url of ['https://viacep.com.br/ws/'+code+'/json/','https://brasilapi.com.br/api/cep/v1/'+code]){
+       if(id!==token)return;
+       try{
+         const res=await fetch(url,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(5000)]),referrerPolicy:'no-referrer',credentials:'omit'});
+         if(!res.ok)continue;
+         const d=await res.json();
+         if(!d.erro&&(d.localidade||d.city)&&cepText(d.cep)===cepText(code)){
+           found={logradouro:d.logradouro||d.street||'',bairro:d.bairro||d.neighborhood||'',cidade:d.localidade||d.city,uf:d.uf||d.state};break;
+         }
+       }catch{}
+     }
+     if(id!==token||!ov.isConnected)return;
+     if(!found){note.textContent='Não foi possível localizar o CEP. Confira os dados ou preencha manualmente.';return}
+     const apply=()=>{if(id!==token)return;for(const [k,v] of Object.entries(found))if(q(k).value.trim()===current[k])q(k).value=v||'';
+       note.textContent=found.logradouro?'Confira o número e o complemento.':'CEP geral. Informe a rua, o número e o bairro.';show();cep.dispatchEvent(new Event('change',{bubbles:true}))};
+     if(Object.keys(found).some(k=>current[k]&&cleanGeo(current[k])!==cleanGeo(found[k]))){
+       note.textContent='O CEP retornou '+fullResidence(found)+'. ';
+       const use=document.createElement('button');use.type='button';use.className='btn sec sm';use.textContent='Usar endereço do CEP';use.onclick=apply;note.append(use);
+     }else apply();
+   }finally{if(id===token)btn.disabled=save.disabled=false}
+ }
+ cep.oninput=()=>{stop();cep.value=cepText(cep.value);note.textContent='';show();if(cep.value.length===9){save.disabled=true;timer=setTimeout(search,280)}};
+ btn.onclick=search;
+ ov.addEventListener('click',e=>{if(e.target.closest('[data-ok]')&&cep.value&&cep.value.replace(/\D/g,'').length!==8){e.stopImmediatePropagation();cep.focus();note.textContent='Complete os oito números do CEP ou deixe em branco.'}},true);
+}
+
 const fCadastro = ()=>[
+  ...residenceFields,
   {k:"nome", label:"Nome completo", req:1, full:1},
   {k:"status", label:"Status", type:"select", opts:STATUS_OPTS},
   {k:"empresa", label:"Empresa contratante", type:"select", opts:[["",""],...empresaOpts()]},
@@ -2630,7 +2704,7 @@ A.novoFunc = ()=> openForm("Novo funcionário ou candidato", fCadastro(), {statu
     status:v.status, empresa:v.empresa, cargo:v.cargo, nivel:v.nivel, linkedin:v.linkedin,
     perfilRh:v.perfilRh||"OPERACIONAL",loginEmail:v.perfilRh==="FUNCIONARIO"?String(v.loginEmail||"").trim().toLowerCase():null,
     dataAdmissao:v.dataAdmissao, dataDemissao:v.dataDemissao, avaliacao:null, obsAvaliacao:null, motivosObs:null, observacoes:null,
-    pessoal:{telefonePessoal:v.telefone||null,emailPessoal:v.email||null,dependentes:[],emergencias:[],saude:{doencas:[],medicamentos:[],alergias:[]}}, bancos:[], documentos:[], projetos:[] };
+    pessoal:{...takeResidence(v),telefonePessoal:v.telefone||null,emailPessoal:v.email||null,dependentes:[],emergencias:[],saude:{doencas:[],medicamentos:[],alergias:[]}}, bancos:[], documentos:[], projetos:[] };
   try{
     if(v._curriculo){
       if(v._curriculo.size>10*1024*1024){toast("O currículo deve ter no máximo 10 MB");return false;}
@@ -2648,18 +2722,18 @@ A.editNotas = id=>{ const f=getF(id); openForm("Anotações e avaliação", [
     {k:"motivosObs", label:"Motivos / obs. complementares", type:"textarea"},
     {k:"observacoes", label:"Observações gerais", type:"textarea"},
   ], f, async v=>{ Object.assign(f, v); if(await saveDB()) toast("✅ Salvo"); }); };
-A.editPessoal = id=>{ const f=getF(id); openForm("Dados pessoais", [
+A.editPessoal = id=>{ const f=getF(id);f.pessoal??={}; openForm("Dados pessoais", [
     {k:"telefonePessoal", label:"Telefone pessoal", mask:"tel", ph:"(11) 99999-9999"},
     {k:"telefoneProfissional", label:"Telefone profissional", mask:"tel"},
     {k:"emailPessoal", label:"E-mail pessoal", type:"email"},
     {k:"emailProfissional", label:"E-mail profissional", type:"email"},
-    {k:"endereco", label:"Endereço", full:1},
+    ...residenceFields,
     {k:"nascimento", label:"Data de nascimento", type:"date"},
     {k:"cpf", label:"CPF", mask:"cpf"}, {k:"rg", label:"RG"},
     {k:"estadoCivil", label:"Estado civil", type:"select", opts:[["",""],"Solteiro(a)","Casado(a)","União estável","Divorciado(a)","Viúvo(a)"]},
     {k:"tipoSanguineo", label:"Tipo sanguíneo", type:"select", opts:[["",""],"A+","A-","B+","B-","AB+","AB-","O+","O-"]},
     {k:"observacoes", label:"Observações", type:"textarea"},
-  ], f.pessoal, async v=>{ const old={...f.pessoal};Object.assign(f.pessoal,v);if(await saveDB()){toast("✅ Salvo");return true}Object.assign(f.pessoal,old);return false; }); };
+  ], {...f.pessoal,...(f.pessoal.residencia||parseResidence(f.pessoal.endereco))}, async v=>{const old=f.pessoal;const location=takeResidence(v,old);f.pessoal={...old,...v,...location};if(await saveDB()){toast("✅ Salvo");return true}f.pessoal=old;return false; }); };
 A.editDep = (id,i)=>{ const f=getF(id); const d = i>=0?f.pessoal.dependentes[i]:{};
   openForm(i>=0?"Editar dependente":"Novo dependente", [
     {k:"parentesco", label:"Parentesco", type:"select", opts:["Filho(a)","Cônjuge","Enteado(a)","Pai","Mãe","Outro"]},
@@ -3218,13 +3292,15 @@ function vMapa(){
   <div class="selrow">
     <select aria-label="Cargo" id="map-role"><option value="">Cargo: todos</option>${roles.map(c=>option(c,c,mapFilters.cargo)).join("")}</select>
     <select aria-label="Projeto" id="map-project"><option value="">Projeto: todos</option>${DB.projetos.map(p=>option(p.id,p.nome,mapFilters.project)).join("")}</select>
+    <button type="button" class="btn sec sm" id="map-sat" aria-pressed="false">Satélite</button>
+    <a class="btn ghost sm" id="map-aerial" target="_blank" rel="noopener noreferrer">Satélite no Google Maps ↗</a>
     <button class="btn ghost sm" id="map-fit">Enquadrar equipe</button>
   </div>
-  <div class="team-layout">
+  <div class="sub" role="status" id="map-imagery"></div><div class="team-layout">
     <div class="card"><div id="map-instruction"></div><div id="map"></div></div>
     <div class="card"><div id="team-list" aria-label="Funcionários do mapa"></div></div>
   </div>
-  <div class="sub" style="margin-top:10px">Selecione uma foto para ver a ficha. O número indica pessoas próximas. Em Santa Rita do Sapucaí, a busca por número usa o CNEFE do IBGE (2022). Confira a posição antes de usá-la. Rua ou município indicam uma aproximação. Os ícones dos projetos indicam os locais de trabalho.</div>`;
+  <div class="sub" style="margin-top:10px">Selecione uma foto para ver a ficha. O número indica pessoas próximas. Busca por número no Brasil via CNEFE do IBGE (2022). Confira a posição antes de usá-la. Rua ou município indicam uma aproximação. Os ícones dos projetos indicam os locais de trabalho.</div>`;
 }
 // Fonte: IBGE, CNEFE 2022, município 3159605. Coordenadas em graus × 100000.
 // O navegador baixa o índice público do município. A comparação com cada cadastro é local.
@@ -3256,6 +3332,127 @@ function loadStreets(){
   return srsIndex??=fetch("./srs-ibge-2022.json",{signal:AbortSignal.timeout(8000)})
     .then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>{srsIndex=null;return null});
 }
+function cleanGeo(s){return String(s||'').normalize('NFD').replace(/\p{M}/gu,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()}
+function cityIndex(files){
+ const index=new Map();
+ for(const [folder,items] of Object.entries(files)){
+   const uf=folder.slice(3);
+   for(const name of items){
+     const k=cleanGeo(decodeURIComponent(name.slice(8))),path=folder+'/'+name+'.zip';
+     index.set(k+' '+uf,path);
+     index.set(k,index.has(k)?null:path);
+   }
+ }
+ return index;
+}
+function cepText(x){return String(x||'').replace(/\D/g,'').slice(0,8).replace(/^(\d{5})(\d)/,'$1-$2')}
+function parseResidence(raw,index){
+ const original=String(raw||'').trim(),r={};
+ if(!original)return r;
+ let s=original.replace(/\s*[,;-]?\s*Brasil\.?$/i,'').replace(/\.$/,'').trim();
+ s=s.replace(/(?:CEP\s*:?\s*)?\b(\d{5}-?\d{3})\b/i,(_,c)=>{r.cep=cepText(c);return ''}).replace(/^[\s,–—-]+|[\s,–—-]+$/g,'');
+ s=s.replace(/[,–—\/ -]+\b(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO|MINAS GERAIS|SAO PAULO|SÃO PAULO)$/i,(all,uf)=>{
+    if(uf.length>2&&!/[,–—-]/.test(all))return all;
+    r.uf=uf.length===2?uf.toUpperCase():/^minas/i.test(uf)?'MG':'SP';return '';
+ });
+ const parts=s.split(/\s*[,–—;]\s*|\s+-\s+/).filter(Boolean);
+ const last=parts.at(-1)||'';
+ if(index){
+   for(let i=0;i<last.length;i++){
+     if(i&&last[i-1]!==' ')continue;
+     const tail=last.slice(i);
+     if(i&&!/bairro/i.test(last))break;
+     const path=index.get(cleanGeo(tail)+(r.uf?' '+r.uf:''));
+     if(path){r.cidade=tail;r.uf=path.slice(3,5);parts.pop();if(i)parts.push(last.slice(0,i).trim());break}
+   }
+ }else if(r.uf&&parts.length)r.cidade=parts.pop();
+ if(parts.length){
+   let st=parts.shift();
+   if(/^bairro\b/i.test(st)){r.bairro=st.replace(/^bairro\s*:?\s*/i,'');if(parts.length)r.complemento=parts.join(', ');return r}
+   st=st.replace(/\s+(?:n[º°o.]?\s*:?\s*)?(\d{1,6}[a-z]?|s\/n)(?:\s+bairro\s*:?\s*(.*))?$/i,(_,n,b)=>{r.numero=n;if(b)r.bairro=b;return ''});
+   if(!r.numero&&parts.length){
+     const m=parts[0].match(/^(?:n[º°o.]?\s*:?\s*)?(\d{1,6}[a-z]?|s\/n)(?:\s+(.+))?$/i);
+     if(m){r.numero=m[1];parts.shift();if(m[2])parts.unshift(m[2])}
+   }
+   if(st)r.logradouro=st;
+   for(const p of parts){
+     if(!r.bairro&&!/^(?:ap(?:to)?\.?|apartamento|sala|casa|bloco|fundos|andar|lote|quadra)\s/i.test(p))r.bairro=p.replace(/^bairro\s*:?\s*/i,'');
+     else r.complemento=[r.complemento,p].filter(Boolean).join(', ');
+   }
+ }
+ return r;
+}
+function fullResidence(r){
+ const street=[r.logradouro,r.numero,r.complemento].filter(Boolean).join(', ');
+ return [[street,r.bairro].filter(Boolean).join(' - '),[r.cidade,r.uf].filter(Boolean).join(' - '),r.cep].filter(Boolean).join(', ');
+}
+
+let townsPromise;
+function towns(){
+ return townsPromise??=fetch('./municipios-cnefe-2022.json',{signal:AbortSignal.timeout(10000)}).then(r=>r.json()).then(cityIndex).catch(()=>{townsPromise=null;return null});
+}
+function runTown(path,keys,map){
+ return new Promise(resolve=>{
+   const worker=new Worker('./rh-localizar.js?v=1.29.0');
+   const stop=()=>finish(null);
+   const finish=data=>{clearTimeout(timeout);map.off('unload',stop);worker.terminate();resolve(data)};
+   const timeout=setTimeout(stop,165000);
+   map.once('unload',stop);
+   worker.onerror=stop;worker.onmessage=e=>finish(e.data);worker.postMessage({path,keys});
+ });
+}
+async function brazilMap(entries,map,live,refresh){
+ const index=await towns();
+ if(!index||!live())return;
+ const cities=new Map();
+ for(const item of entries){
+   if(!item.end||item.g)continue;
+   const p=item.f.pessoal;
+   const r=p.residencia?.cidade&&p.residencia?.logradouro?p.residencia:parseResidence(item.end,index);
+   const path=index.get(cleanGeo([r.cidade,r.uf].filter(Boolean).join(' ')));
+   if(!path||!r.logradouro)continue;
+   const key={street:r.logradouro,number:Number(String(r.numero||'').match(/^\d+/)?.[0]||0),cep:(r.cep||'').replace(/\D/g,''),bairro:r.bairro||''};
+   if(!cities.has(path))cities.set(path,[]);
+   cities.get(path).push({item,key});
+ }
+ for(const [path,rows] of cities){
+   if(!live())return;
+   for(const {item} of rows)item.info.textContent='Buscando no IBGE…';
+   let hits;
+   try{hits=await runTown(path,rows.map(x=>x.key),map)}catch{}
+   if(!live())return;
+   rows.forEach(({item},i)=>{
+     const hit=hits?.[i];
+     if(hit&&mapPoint(hit.g)){Object.assign(item,hit);item.info.textContent=item.label}
+     else item.info.textContent='Buscando rua…';
+   });
+   refresh();
+ }
+}
+function mapLayers(map){
+ const streets=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+ const sat=L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg',{maxNativeZoom:14,maxZoom:19,attribution:'<a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017) · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>'});
+ const sw=document.getElementById('map-sat'),link=document.getElementById('map-aerial'),notice=document.getElementById('map-imagery');
+ if(!sw)return;
+ let previous=map.getZoom();
+ function sync(){
+   const c=map.getCenter();
+   link.href='https://www.google.com/maps/@?api=1&map_action=map&basemap=satellite&center='+c.lat.toFixed(6)+'%2C'+c.lng.toFixed(6)+'&zoom='+Math.max(3,Math.min(20,map.getZoom()+1));
+ }
+ function toggle(on){
+   if(on)previous=map.getZoom();
+   map.removeLayer(on?streets:sat);(on?sat:streets).addTo(map);
+   sw.setAttribute('aria-pressed',String(on));sw.textContent=on?'Voltar ao mapa':'Satélite';
+   notice.textContent=on?'Satélite regional · imagens de 2016 e 2017. Para mais detalhes, abra o Google Maps.':'';
+   if(on&&map.getZoom()>15)map.setZoom(15,{animate:false});
+   if(!on&&previous>15&&map.getZoom()===15)map.setZoom(previous,{animate:false});
+   sync();
+ }
+ sw.onclick=()=>toggle(!map.hasLayer(sat));
+ sat.on('tileerror',()=>{if(map.hasLayer(sat)){toggle(false);notice.textContent='Imagem indisponível. Tente abrir o satélite no Google Maps.'}});
+ map.on('moveend',sync);sync();
+}
+
 function teamQueries(address){
   // Somente logradouro e município públicos, sem número, complemento, CEP ou identificação.
   const clean=address.replace(/(?:CEP\s*:?\s*)?\b\d{5}-?\d{3}\b/gi,"").replace(/^\s*[-,]/,"").trim();
@@ -3386,7 +3583,7 @@ async function initMapa(){
     const action=(title,fn)=>{const b=document.createElement("button");b.textContent=title;b.onclick=fn;actions.append(b)};
     action("Ficha",()=>A.abrirFicha(item.f.id));
     if(canEdit)action(item.end?"Editar endereço":"Cadastrar endereço",()=>A.editPessoal(item.f.id));
-    if(!item.end)item.info.className="pending";
+    if(!item.end)item.info.className="pending";if(item.f.pessoal?.residencia?.revisar){const hint=document.createElement("small");hint.className="pending";hint.textContent="Conferir cadastro";row.append(hint)}
     item.action=action;list.append(row);
   }
   if(!entries.length)list.textContent="Nenhum funcionário com estes filtros.";
@@ -3394,7 +3591,7 @@ async function initMapa(){
   try{await ensureLeaflet()}catch{status.textContent="Mapa indisponível. Confira a conexão e tente novamente.";entries.forEach(x=>x.info.textContent=x.end||"Sem endereço");return}
   if(!el.isConnected)return;
   map=MAP=L.map(el).setView([-14.2,-51.9],4);
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap",maxZoom:19}).addTo(map);
+  mapLayers(map);
   layer=L.layerGroup().addTo(map);
   map.on("zoomend",draw).on("dragstart",()=>interacted=true).on("click",e=>editing?.setLatLng(e.latlng));
   el.addEventListener("wheel",()=>interacted=true,{passive:true});
@@ -3419,10 +3616,12 @@ async function initMapa(){
     for(const x of entries){
       if(x.g||!x.end)continue;
       const match=localPosition(roads,localRoad(x.end));
-      if(match){Object.assign(x,match);x.info.textContent=x.label}
+      if(match&&match.label.includes("IBGE")){Object.assign(x,match);x.info.textContent=x.label}
     }
     summary();draw();if(!interacted)fit();
   }
+  if(entries.some(x=>x.end&&!x.g))await brazilMap(entries,map,live,()=>{summary();draw();if(!interacted)fit()});
+  if(!live())return;
   for(const x of entries){
     if(!x.end||x.g)continue;
     
