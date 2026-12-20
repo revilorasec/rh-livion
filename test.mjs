@@ -78,7 +78,7 @@ test('administrador continua recebendo a base completa',async()=>{const f=fixtur
 test('backend rejeita e-mail individual duplicado',async()=>{const payload=structuredClone(basePayload);payload.funcionarios[1].perfilRh='FUNCIONARIO';payload.funcionarios[1].loginEmail='ana@example.invalid';const f=fixture({admin:true}),r=await f.call('/data',{method:'PUT',body:{data:payload,revision:7}});assert.equal(r.status,409);assert.equal(f.state.writes,0);});
 
 test('interface individual e configuração administrativa estão presentes e o JavaScript é válido',()=>{
-  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.3"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
+  const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');for(const marker of ['const APP_VER = "1.28.4"','Área individual: você está vendo somente seus próprios dados.','employee-home','employee-data','employee-vacations','employee-documents','employee-payslips','Funcionário — vê somente os próprios dados','E-mail exato para entrar no RH','Holerite','/employee-files'])assert.ok(html.includes(marker),marker);for(const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(match[1].trim())new vm.Script(match[1]);
 });
 
 
@@ -667,4 +667,17 @@ test('Mapa separa logradouro de número, complemento e CEP e recusa pontos fora 
   assert.equal(c.teamQueries('').length,0);
   assert.equal(c.mapPoint([0,0]),false);
   assert.equal(c.mapPoint([-23,-46]),true);
+});
+
+test('Mapa usa o número do imóvel no município coberto e diferencia a posição aproximada',()=>{
+  const c=teamMapTest();
+  const roads={'RUA MODELO':{10:[-2225000,-4570000],20:[-2225600,-4570300]}};
+  const match=a=>c.localPosition(roads,c.localRoad(a));
+  const a=match('R. Modelo, 10 - Centro, Santa Rita do Sapucaí - MG, 37540-000, Brasil');
+  const b=match('Rua Modelo, 20A - Centro - Santa Rita do Sapucai - MG - CEP:37540-000');
+  assert.notDeepEqual(a.g,b.g);
+  assert.equal(b.label,'Rua e número · IBGE 2022');
+  assert.equal(match('Rua Modelo, 99, Santa Rita do Sapucaí - MG').label,'Rua aproximada');
+  assert.equal(match('Rua Modelo, 10, Outra Cidade - MG'),null);
+  assert.equal(match('Rua Ausente, 20, Santa Rita do Sapucaí - MG'),null);
 });

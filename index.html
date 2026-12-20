@@ -438,7 +438,7 @@ const RH_BACKUP_FOLDER = "Backups";
 const DEFAULT_CLIENT_ID = "88cf5cba-9f67-467d-8a51-9638200bed52";
 const DEFAULT_TENANT_ID = "911e1aee-070e-421b-ae71-439f01c2263e";
 const AUTH_REDIRECT_URI = "https://revilorasec.github.io/rh-livion/";
-const APP_VER = "1.28.3";
+const APP_VER = "1.28.4";
 let LOGO_URL = null;
 let cfg = null, msalApp = null, account = null, FOLDER = null, DB = null, dbEtag = null, rawSnapshot = null;
 const thumbCache = new Map(), urlCache = new Map();
@@ -3205,7 +3205,7 @@ function vMapa(){
   .team-actions{display:flex;gap:12px;margin:5px 0 0 52px;flex-wrap:wrap}
   .team-actions button{font-size:12px;font-weight:700;cursor:pointer;border:none;background:transparent;padding:3px;color:var(--brand)}
   .map-face.av{width:38px;height:38px;overflow:hidden;position:relative;border:2px solid white;box-shadow:0 1px 5px #10244245;font-size:13px;color:#17365e;background:#e0efff}
-  .map-face img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .map-face img,#map .team-pin .map-face img,#map .team-popup .map-face img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;object-position:center;border-radius:50%;padding:0;margin:0}
   #map .map-face{box-shadow:0 0 0 2px #146caf,0 3px 9px #091e4260}
   .team-count{position:absolute;right:-7px;top:-7px;min-width:21px;line-height:21px;border-radius:15px;background:#103262;color:white;text-align:center;font-weight:700;border:1px solid white}
   .team-popup{max-height:220px;min-width:190px;overflow:auto}
@@ -3224,7 +3224,37 @@ function vMapa(){
     <div class="card"><div id="map-instruction"></div><div id="map"></div></div>
     <div class="card"><div id="team-list" aria-label="Funcionários do mapa"></div></div>
   </div>
-  <div class="sub" style="margin-top:10px">Selecione uma foto para ver a ficha. O número indica pessoas próximas. As posições por rua ou município são aproximadas. Os ícones dos projetos indicam os locais de trabalho.</div>`;
+  <div class="sub" style="margin-top:10px">Selecione uma foto para ver a ficha. O número indica pessoas próximas. Em Santa Rita do Sapucaí, a busca por número usa o CNEFE do IBGE (2022). Confira a posição antes de usá-la. Rua ou município indicam uma aproximação. Os ícones dos projetos indicam os locais de trabalho.</div>`;
+}
+// Fonte: IBGE, CNEFE 2022, município 3159605. Coordenadas em graus × 100000.
+// O navegador baixa o índice público do município. A comparação com cada cadastro é local.
+let srsIndex;
+function localRoad(address){
+  const plain=address.normalize('NFD').replace(/\p{M}/gu,'').toUpperCase();
+  if(!/\bSANTA RITA DO SAPUCAI\b/.test(plain))return null;
+  const first=plain.split(/\s+[-–—]\s+|[,;]/)[0].trim();
+  const number=plain.match(/^[^,;]+?[,;]\s*(?:N[º°.]?\s*:?\s*)?(\d{1,6})(?=[A-Z]?\b)/)?.[1];
+  const street=first.replace(/^R\.\s*/,'RUA ').replace(/^AV\.\s*/,'AVENIDA ')
+    .replace(/\bVER\.\s*/,'VEREADOR ').replace(/\bDR\.\s*/,'DOUTOR ').replace(/\bPROF\.\s*/,'PROFESSOR ')
+    .replace(/[^A-Z0-9]+/g,' ').trim();
+  return {street,number:Number(number)||0};
+}
+function localPosition(roads,key){
+  if(!roads||!key||!Object.hasOwn(roads,key.street))return null;
+  const road=roads[key.street],point=road[key.number];
+  if(point){
+    const g=point.map(v=>v/100000);
+    if(mapPoint(g))return {g,label:"Rua e número · IBGE 2022"};
+  }
+  // Use um ponto central real da via e nunca o apresente como número encontrado.
+  const points=Object.values(road);
+  if(points.length<2)return null;
+  const g=points[Math.floor(points.length/2)].map(v=>v/100000);
+  return mapPoint(g)?{g,label:"Rua aproximada"}:null;
+}
+function loadStreets(){
+  return srsIndex??=fetch("./srs-ibge-2022.json",{signal:AbortSignal.timeout(8000)})
+    .then(r=>{if(!r.ok)throw Error();return r.json()}).catch(()=>{srsIndex=null;return null});
 }
 function teamQueries(address){
   // Somente logradouro e município públicos, sem número, complemento, CEP ou identificação.
@@ -3308,7 +3338,7 @@ async function initMapa(){
     if(!map||!item.g)return A.abrirFicha(item.f.id);
     interacted=true;selected=item;
     for(const x of entries)x.row.classList.toggle("selected",x===item);
-    el.scrollIntoView({block:"nearest"});map.setView(item.g,item.label.startsWith("Município")?13:17,{animate:false});draw();details(item);
+    el.scrollIntoView({block:"nearest"});map.setView(item.g,item.label.startsWith("Município")?13:item.label.includes("IBGE")?19:17,{animate:false});draw();details(item);
   }
   function draw(){
     layer.clearLayers();
@@ -3382,6 +3412,16 @@ async function initMapa(){
     if(mapPoint(g))geoSet(key,g);
     seen.set(q,mapPoint(g)?g:null);
     return seen.get(q);
+  }
+  if(entries.some(x=>!x.g&&localRoad(x.end))){
+    const roads=await loadStreets();
+    if(!live())return;
+    for(const x of entries){
+      if(x.g||!x.end)continue;
+      const match=localPosition(roads,localRoad(x.end));
+      if(match){Object.assign(x,match);x.info.textContent=x.label}
+    }
+    summary();draw();if(!interacted)fit();
   }
   for(const x of entries){
     if(!x.end||x.g)continue;
